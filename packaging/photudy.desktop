@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Photudy
+Comment=Offline-first study desktop app with Dr. Pengino Po Photon
+Exec=photudy
+Icon=photudy
+Terminal=false
+Categories=Education;Office;Utility;
+StartupWMClass=photudy

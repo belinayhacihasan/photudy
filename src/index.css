@@ -1,0 +1,252 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Frutiger Aero. Yalnızca lokal fontlar — ağ isteği yok. */
+@theme {
+  --font-sans: "Trebuchet MS", "Segoe UI", "DejaVu Sans", sans-serif;
+  --font-serif: "Georgia", "DejaVu Serif", serif;
+}
+
+:root {
+  color-scheme: light;
+  --sky-1: #2c7be5; --sky-2: #6cc1f8; --sky-3: #c4ebff;
+  --hill-1: #53b82a; --hill-2: #7ee042;
+  --ink: #0d2a4d; --ink-soft: #3d5a7d; --accent: #0b5aa8;
+  --pane: rgb(244 250 255 / 0.95); --inset: #ffffff; --line: #9cc4e6;
+  --frame: rgb(190 225 252 / 0.72); --stripe: #eef7ff;
+}
+:root.dark {
+  color-scheme: dark;
+  --sky-1: #071733; --sky-2: #103466; --sky-3: #1c528f;
+  --hill-1: #0d352a; --hill-2: #155742;
+  --ink: #e6f3ff; --ink-soft: #a9c6e4; --accent: #8fd0ff;
+  --pane: rgb(12 30 56 / 0.92); --inset: rgb(6 19 39 / 0.85); --line: #2f5c8c;
+  --frame: rgb(60 112 170 / 0.55); --stripe: rgb(40 90 145 / 0.28);
+}
+
+body { @apply font-sans antialiased; color: var(--ink); background: var(--sky-1); }
+button { cursor: pointer; }
+button:focus-visible { outline: 2px solid #ffd94a; outline-offset: 2px; }
+
+.aero-sky {
+  background:
+    radial-gradient(60% 40% at 25% 18%, rgb(255 255 255 / 0.35), transparent 70%),
+    radial-gradient(35% 30% at 85% 30%, rgb(255 255 255 / 0.22), transparent 70%),
+    linear-gradient(180deg, var(--sky-1), var(--sky-2) 55%, var(--sky-3));
+}
+.dark .aero-sky {
+  background:
+    radial-gradient(50% 35% at 25% 15%, rgb(120 180 255 / 0.18), transparent 70%),
+    linear-gradient(180deg, var(--sky-1), var(--sky-2) 55%, var(--sky-3));
+}
+
+/* Üst parlak bar */
+.aero-bar {
+  background: linear-gradient(180deg, #7fc0f4 0%, #3f8edb 48%, #1a62b4 52%, #2879c9 100%);
+  border-bottom: 1px solid #a9deff;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7), 0 3px 10px rgb(0 20 60 / 0.35);
+}
+.dark .aero-bar {
+  background: linear-gradient(180deg, #35669c 0%, #1b467c 48%, #0c2a55 52%, #143b6c 100%);
+  border-bottom-color: #4f8fcd;
+}
+
+/* Gel haplar: yüzey rengi + üstte kavisli yansıma */
+.gel {
+  position: relative; isolation: isolate; border-radius: 999px; border: 1px solid;
+  font-weight: 700; white-space: nowrap;
+  transition: filter 0.12s, transform 0.08s;
+}
+.gel::before {
+  content: ""; position: absolute; z-index: -1; inset: 1px 6% 52% 6%; border-radius: 999px;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.15));
+  pointer-events: none;
+}
+button.gel:hover { filter: brightness(1.08); }
+button.gel:active { transform: translateY(1px); filter: brightness(0.94); }
+.gel-green {
+  color: #fff; border-color: #2c7a14; text-shadow: 0 1px 2px rgb(0 50 0 / 0.6);
+  background: linear-gradient(180deg, #a8e67a 0%, #5fc22f 48%, #38991a 52%, #6fd038 100%);
+  box-shadow: 0 3px 10px rgb(40 130 20 / 0.45), inset 0 -2px 6px rgb(200 255 150 / 0.6);
+}
+.gel-blue {
+  color: #fff; border-color: #165a9e; text-shadow: 0 1px 2px rgb(0 20 70 / 0.65);
+  background: linear-gradient(180deg, #8fd2ff 0%, #3c9ee8 48%, #1d7fd0 52%, #52b4f4 100%);
+  box-shadow: 0 2px 8px rgb(10 70 150 / 0.4), inset 0 -2px 6px rgb(190 235 255 / 0.55);
+}
+.gel-white {
+  color: #0a3a6e; border-color: #8fbfe6;
+  background: linear-gradient(180deg, #ffffff 0%, #eaf6ff 48%, #cfe8fb 52%, #e8f6ff 100%);
+  box-shadow: 0 2px 6px rgb(0 40 90 / 0.25), inset 0 0 0 1px #fff;
+}
+.gel-glass {
+  color: #fff; border-color: rgb(190 228 255 / 0.55); text-shadow: 0 1px 2px rgb(0 20 70 / 0.8);
+  background: linear-gradient(180deg, rgb(140 200 255 / 0.4), rgb(10 70 150 / 0.45) 52%, rgb(60 140 220 / 0.4));
+}
+.gel-glass::before { opacity: 0.35; }
+.gel-navy {
+  color: #dff2ff; border-color: #5f9fd8;
+  background: linear-gradient(180deg, #2b5688 0%, #123562 48%, #08213f 52%, #123a68 100%);
+}
+.gel-navy::before { opacity: 0.3; }
+
+/* Pencere */
+.aero-window {
+  display: flex; flex-direction: column; min-width: 0; padding: 0 5px 5px;
+  border-radius: 9px 9px 7px 7px; background: var(--frame);
+  border: 1px solid rgb(20 80 140 / 0.65);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.55), 0 10px 28px rgb(0 25 60 / 0.38);
+  backdrop-filter: blur(10px);
+}
+.aero-title {
+  display: flex; align-items: center; gap: 6px; margin: 0 -5px 0; padding: 5px 6px 5px 10px;
+  border-radius: 8px 8px 0 0; font-size: 13px; font-weight: 700; color: #06294f;
+  background: linear-gradient(180deg, #e9f7ff 0%, #bfe2fb 48%, #6fb7ee 52%, #9fd3f8 100%);
+}
+.dark .aero-title {
+  color: #f0f9ff;
+  background: linear-gradient(180deg, #4d7fb4 0%, #2f5f96 48%, #163d70 52%, #24558a 100%);
+}
+.aero-ctl {
+  display: grid; place-items: center; width: 24px; height: 17px; font-size: 12px; line-height: 1;
+  color: #fff; border: 1px solid rgb(255 255 255 / 0.75); border-radius: 3px;
+  background: linear-gradient(180deg, #6fa6d8 0%, #2f6ca8 50%, #14497f 52%, #2f6ca8 100%);
+}
+.aero-ctl-close {
+  width: 34px;
+  background: linear-gradient(180deg, #f0a294 0%, #d4503c 50%, #b02612 52%, #d8563a 100%);
+}
+.aero-body { flex: 1; min-height: 0; border: 1px solid var(--line); background: var(--pane); border-radius: 3px; }
+.aero-inset { border: 1px solid var(--line); background: var(--inset); border-radius: 4px; }
+
+/* İlerleme */
+.aero-track {
+  position: relative; height: 22px; overflow: hidden; border-radius: 5px; border: 1px solid #7f9cb8;
+  background: linear-gradient(180deg, #d5dee8, #fbfdff 45%, #e6edf5);
+  box-shadow: inset 0 2px 4px rgb(0 30 60 / 0.25);
+}
+.aero-fill { position: absolute; inset: 0 auto 0 0; transition: width 0.3s; }
+.fill-green { background: linear-gradient(180deg, #c4f29f, #62c531 48%, #3d9f1c 52%, #86da50); }
+.fill-blue { background: linear-gradient(180deg, #bfe6ff, #48a9ee 48%, #1f82d2 52%, #6cc4fa); }
+.fill-pink { background: linear-gradient(180deg, #ffc2dd, #f5539a 48%, #d92a76 52%, #ff7cb4); }
+
+.aero-hero {
+  font-family: var(--font-serif); font-style: italic; font-weight: 700;
+  background: linear-gradient(90deg, #d9580c, #2f8a1c 50%, #0a66cc);
+  background-clip: text; color: transparent;
+}
+.dark .aero-hero { background-image: linear-gradient(90deg, #ffa25c, #8ee06b 50%, #6cc4ff); }
+
+/* Form alanları ve modal */
+.aero-field {
+  min-width: 0; border: 1px solid var(--line); background: var(--inset); color: var(--ink);
+  border-radius: 4px; padding: 5px 8px; font-size: 13px;
+  box-shadow: inset 0 1px 3px rgb(0 30 60 / 0.18);
+}
+.aero-field:focus-visible { outline: 2px solid #ffd94a; outline-offset: 1px; }
+.aero-modal { margin: auto; padding: 0; border: 0; background: transparent; color: var(--ink); width: min(440px, 94vw); }
+.aero-modal::backdrop { background: rgb(0 20 50 / 0.45); backdrop-filter: blur(2px); }
+
+/* Not editörü (Tailwind preflight başlık/liste stillerini sıfırlar) */
+.note-doc .ProseMirror { min-height: 320px; outline: none; white-space: pre-wrap; word-wrap: break-word; font-size: 15px; line-height: 1.6; }
+.note-doc h1 { font-size: 26px; font-weight: 700; margin: 0.6em 0 0.3em; }
+.note-doc h2 { font-size: 21px; font-weight: 700; margin: 0.6em 0 0.3em; }
+.note-doc h3 { font-size: 17px; font-weight: 700; margin: 0.6em 0 0.3em; }
+.note-doc p { margin: 0.35em 0; }
+.note-doc ul { list-style: disc; padding-left: 1.5em; }
+.note-doc ol { list-style: decimal; padding-left: 1.5em; }
+.note-doc blockquote { border-left: 4px solid var(--accent); padding-left: 0.8em; color: var(--ink-soft); }
+.note-doc pre { background: #0c1c33; color: #dff2ff; padding: 10px 12px; border-radius: 4px; overflow-x: auto; font-size: 13px; }
+.note-doc code { font-family: "DejaVu Sans Mono", monospace; }
+.note-doc hr { border-color: var(--line); margin: 1em 0; }
+.note-doc mark { background: #ffe761; color: #1c1c1c; border-radius: 2px; }
+.note-doc .tableWrapper { overflow-x: auto; }
+.note-doc table { border-collapse: collapse; width: 100%; table-layout: fixed; margin: 0.6em 0; }
+.note-doc td, .note-doc th { border: 1px solid var(--line); padding: 3px 6px; vertical-align: top; }
+.note-doc th { background: var(--stripe); text-align: left; }
+.note-doc .selectedCell { background: rgb(80 160 255 / 0.25); }
+.note-doc p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: var(--ink-soft); opacity: 0.7; }
+.note-doc .math-node { cursor: pointer; border-radius: 3px; }
+.note-doc .math-node:hover { background: var(--stripe); }
+.note-doc div.math-node { display: block; overflow-x: auto; }
+.note-doc .ProseMirror-selectednode { outline: 2px solid #ffd94a; }
+math-field { width: 100%; font-size: 20px; background: var(--inset); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 4px 8px; }
+math-field::part(virtual-keyboard-toggle), math-field::part(menu-toggle) { display: none; }
+
+/* Fiziksel flashcard: kağıt/tahta dokular saf CSS. */
+.paper {
+  --paper-ink: #2b2118;
+  position: relative; border-radius: 10px; color: var(--paper-ink);
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.3), 0 4px 8px rgb(0 20 50 / 0.2), 0 18px 34px -10px rgb(0 20 50 / 0.45);
+}
+.paper-classic-cream {
+  background:
+    linear-gradient(180deg, transparent 17.5%, rgb(205 60 60 / 0.7) 17.5% 18.3%, transparent 18.3%),
+    repeating-linear-gradient(180deg, transparent 0 27px, rgb(70 130 200 / 0.28) 27px 28px),
+    repeating-linear-gradient(97deg, rgb(120 90 40 / 0.035) 0 1px, transparent 1px 4px),
+    radial-gradient(120% 90% at 30% 20%, #fffdf3, #f6ecd0);
+  border: 1px solid #d8c9a0;
+}
+.paper-physics-chalkboard {
+  --paper-ink: #f1f5ee;
+  border: 10px solid #8a5a2e; border-image: linear-gradient(135deg, #b98350, #6d421f 45%, #a26d3b 70%, #5a3517) 10;
+  background:
+    radial-gradient(60% 40% at 70% 30%, rgb(255 255 255 / 0.07), transparent),
+    repeating-linear-gradient(23deg, rgb(255 255 255 / 0.018) 0 2px, transparent 2px 5px),
+    linear-gradient(160deg, #2f4d42, #1d332e 60%, #24383a);
+  text-shadow: 0 0 1px rgb(255 255 255 / 0.6);
+}
+.paper-pastel-card {
+  --paper-ink: #3b2f5c;
+  border-radius: 26px; border: 3px solid #fff;
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.55) 0 9%, transparent 9%),
+    repeating-linear-gradient(45deg, rgb(255 255 255 / 0.12) 0 3px, transparent 3px 7px),
+    linear-gradient(135deg, #bfe3ff, #dccbff 52%, #ffd2bd);
+}
+.paper-night-neon {
+  --paper-ink: #e8fbff;
+  border: 2px solid #3ef0ff;
+  background: radial-gradient(90% 80% at 80% 100%, rgb(220 60 255 / 0.22), transparent), linear-gradient(160deg, #101b45, #060a1f);
+  box-shadow: 0 0 10px #3ef0ff, 0 0 26px rgb(214 80 255 / 0.65), inset 0 0 18px rgb(62 240 255 / 0.25), 0 18px 34px -10px rgb(0 0 0 / 0.6);
+  text-shadow: 0 0 8px rgb(62 240 255 / 0.8);
+}
+
+.card-scene { perspective: 1200px; height: clamp(240px, 46vh, 360px); }
+.card-flip { position: relative; height: 100%; transform-style: preserve-3d; transition: transform 0.6s cubic-bezier(0.3, 0.1, 0.2, 1); }
+.card-flip.is-flipped { transform: rotateY(180deg); }
+.card-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+/* Ön yüze de açık dönüşüm: yoksa Firefox konumlu çocukları arka yüzden aynalı gösterir. */
+.card-front { transform: rotateY(0deg); }
+.card-back { transform: rotateY(180deg); }
+.card-text {
+  position: absolute; inset: 0; display: flex; overflow-y: auto; padding: 56px 28px 60px;
+  font-size: 30px; font-weight: 700; white-space: pre-wrap; overflow-wrap: anywhere; text-align: center; color: inherit;
+}
+.card-text > span { margin: auto; min-width: 0; }
+.paper-physics-chalkboard .card-text { font-family: "Comic Sans MS", "Segoe Print", var(--font-serif); }
+.paper-pastel-card .card-side { background: #fff; border-radius: 0 999px 999px 0; padding: 2px 12px; left: 0; }
+.card-corner, .card-side, .card-formula { position: absolute; z-index: 1; font-size: 12px; opacity: 0.75; pointer-events: none; }
+.card-corner { top: 10px; right: 14px; font-family: var(--font-serif); font-style: italic; }
+.card-side { top: 10px; left: 14px; text-transform: uppercase; letter-spacing: 0.1em; }
+.card-formula { bottom: 12px; left: 16px; font-family: var(--font-serif); font-style: italic; }
+.card-speak {
+  position: absolute; z-index: 1; right: 12px; bottom: 12px; padding: 4px 12px; font-size: 13px; font-weight: 700;
+  border-radius: 999px; border: 1px solid currentColor; background: rgb(128 128 128 / 0.16);
+}
+.gel-rate { color: #fff; border-color: rgb(0 0 0 / 0.3); text-shadow: 0 1px 2px rgb(0 0 0 / 0.55); box-shadow: 0 3px 9px rgb(0 20 50 / 0.35), inset 0 -3px 7px rgb(255 255 255 / 0.35); }
+@media (prefers-reduced-motion: reduce) { .card-flip { transition: none; } }
+
+/* Dr. Photon */
+.photon-breathe { animation: photon-breathe 3.8s ease-in-out infinite; transform-origin: 181px 334px; }
+.photon-hop { animation: photon-hop 0.55s ease-in-out 3; transform-origin: 181px 334px; }
+.photon-spark path { animation: photon-spark 2.8s ease-in-out infinite; }
+.photon-sticker {
+  filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff)
+    drop-shadow(0 4px 5px rgb(0 20 60 / 0.4));
+}
+@keyframes photon-breathe { 50% { transform: scale(1.012, 0.986) rotate(0.5deg); } }
+@keyframes photon-hop { 40% { transform: translateY(-9px) scale(0.99, 1.015); } 70% { transform: translateY(0) scale(1.02, 0.98); } }
+@keyframes photon-spark { 0%, 100% { opacity: 0; } 50% { opacity: 0.9; } }
+@media (prefers-reduced-motion: reduce) { .photon-breathe, .photon-hop, .photon-spark path { animation: none; } }

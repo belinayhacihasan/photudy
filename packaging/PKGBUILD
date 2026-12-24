@@ -1,0 +1,30 @@
+# Builds from this local checkout:  cd packaging && makepkg -si
+pkgname=photudy
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Offline-first study desktop app with Dr. Pengino Po Photon"
+arch=('x86_64')
+license=('MIT')
+depends=('webkit2gtk-4.1' 'gtk3' 'xdg-utils' 'hicolor-icon-theme')
+makedepends=('cargo' 'npm')
+optdepends=('espeak-ng: offline text-to-speech'
+            'piper-tts: higher quality offline text-to-speech')
+options=('!lto' '!debug')
+
+build() {
+  cd "$startdir/.."
+  npm ci
+  npm run tauri build -- --no-bundle
+}
+
+package() {
+  cd "$startdir/.."
+  install -Dm755 src-tauri/target/release/photudy "$pkgdir/usr/bin/photudy"
+  install -Dm644 packaging/photudy.desktop "$pkgdir/usr/share/applications/photudy.desktop"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/photudy/LICENSE"
+  local pair
+  for pair in 32x32:32x32 64x64:64x64 128x128:128x128 256x256:128x128@2x 512x512:icon; do
+    install -Dm644 "src-tauri/icons/${pair#*:}.png" "$pkgdir/usr/share/icons/hicolor/${pair%:*}/apps/photudy.png"
+  done
+  install -Dm644 src-tauri/icons/photudy-icon.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/photudy.svg"
+}

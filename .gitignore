@@ -1,0 +1,26 @@
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+.env
+.env.*
+
+# lokal uygulama verisi (normalde ~/.local/share/photudy altında)
+/data/
+*.db
+*.db-wal
+*.db-shm
+*.log
+
+# paketleme çıktıları
+dist-packages/
+packaging/src/
+packaging/pkg/
+packaging/*.pkg.tar.*
+
+
+# local workflow tracking files (kept locally, excluded from public repo)
+anlık.md
+logbook.md
+yapılacaklar.md
+şema.md

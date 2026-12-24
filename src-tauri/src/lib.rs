@@ -1,0 +1,149 @@
+mod backup;
+mod books;
+mod calendar;
+mod commands;
+mod db;
+mod flashcards;
+mod focus;
+mod fsrs;
+mod notebooks;
+mod paths;
+mod photon;
+mod pomodoro;
+mod school;
+mod tasks;
+mod tts;
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use tauri::{Manager, RunEvent};
+
+/// SIGTERM/SIGINT/SIGHUP (oturum kapatma, `kill`) da odak modunu geri alarak çıksın.
+static QUIT: AtomicBool = AtomicBool::new(false);
+
+extern "C" fn on_signal(_: libc::c_int) {
+    QUIT.store(true, Ordering::SeqCst);
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        .setup(|app| {
+            let paths = paths::AppPaths::new(paths::default_base()?);
+            paths.ensure()?;
+            let focus = focus::FocusManager::new(Arc::new(focus::RealSystem), paths.base.join("focus_failsafe.json"));
+            // Önceki çalışma çöktüyse DND/proxy/duraklatılan süreçleri geri al.
+            if let Err(e) = focus.recover() {
+                eprintln!("odak kurtarma: {e}");
+            }
+            app.manage(focus);
+            let handle = app.handle().clone();
+            for signal in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP] {
+                unsafe { libc::signal(signal, on_signal as *const () as libc::sighandler_t) };
+            }
+            std::thread::spawn(move || {
+                while !QUIT.load(Ordering::SeqCst) {
+                    std::thread::sleep(Duration::from_millis(300));
+                }
+                handle.exit(0);
+            });
+            let conn = db::open(&paths.db)?;
+            app.manage(commands::AppState {
+                db: Mutex::new(conn),
+                paths,
+            });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::health_check,
+            commands::get_app_paths,
+            commands::get_settings,
+            commands::set_setting,
+            commands::log_study_event,
+            commands::list_recent_study_events,
+            commands::list_calendar_events,
+            commands::create_calendar_event,
+            commands::update_calendar_event,
+            commands::delete_calendar_event,
+            commands::list_daily_tasks,
+            commands::create_daily_task,
+            commands::update_daily_task,
+            commands::toggle_task_complete,
+            commands::update_task_progress,
+            commands::reorder_tasks,
+            commands::list_completed_history,
+            commands::delete_daily_task,
+            commands::list_books,
+            commands::import_book_pdf,
+            commands::read_book_pdf,
+            commands::update_book_meta,
+            commands::update_book_progress,
+            commands::update_book_bookmarks,
+            commands::delete_book,
+            commands::list_notebooks,
+            commands::create_notebook,
+            commands::update_notebook,
+            commands::delete_notebook,
+            commands::list_notebook_pages,
+            commands::create_notebook_page,
+            commands::update_notebook_page,
+            commands::delete_notebook_page,
+            commands::list_decks,
+            commands::create_deck,
+            commands::update_deck,
+            commands::delete_deck,
+            commands::list_cards,
+            commands::create_card,
+            commands::bulk_create_cards,
+            commands::update_card,
+            commands::delete_card,
+            commands::get_study_queue,
+            commands::submit_card_review,
+            commands::complete_flashcard_session,
+            commands::get_tts_status,
+            commands::import_tts_model,
+            commands::synthesize_tts,
+            commands::list_pomodoro_sessions,
+            commands::get_pomodoro_stats,
+            commands::record_pomodoro_session,
+            commands::delete_pomodoro_session,
+            commands::list_focus_rules,
+            commands::create_focus_rule,
+            commands::toggle_focus_rule,
+            commands::delete_focus_rule,
+            commands::get_focus_status,
+            commands::start_focus_mode,
+            commands::stop_focus_mode,
+            commands::list_running_user_apps,
+            commands::recover_focus_failsafe,
+            commands::get_photon_context,
+            commands::log_photon_mood,
+            commands::mark_photon_micro_action_done,
+            commands::get_school_profile,
+            commands::save_school_profile,
+            commands::list_school_links,
+            commands::create_school_link,
+            commands::update_school_link,
+            commands::reorder_school_links,
+            commands::delete_school_link,
+            commands::open_external_url,
+            commands::apply_school_template,
+            commands::list_school_photos,
+            commands::import_school_photo,
+            commands::read_school_photo,
+            commands::update_school_photo_caption,
+            commands::delete_school_photo,
+            commands::export_backup,
+            commands::import_backup,
+        ])
+        .build(tauri::generate_context!())
+        .expect("Photudy başlatılamadı")
+        .run(|app, event| {
+            if let RunEvent::Exit = event {
+                if let Err(e) = app.state::<focus::FocusManager>().stop() {
+                    eprintln!("odak modu geri alınamadı: {e}");
+                }
+            }
+        });
+}

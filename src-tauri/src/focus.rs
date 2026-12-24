@@ -1,0 +1,1269 @@
+//! OS odak modu: bildirim engelleme, lokal filtreleyici proxy, `/proc` uygulama koruması.
+//!
+//! Sisteme dokunan her şey `System` arkasında: testler gerçek KDE ayarına, DND'ye veya
+//! süreçlere erişemez. Kalıcı her değişiklik yapılmadan ÖNCE `focus_failsafe.json`'a yazılır;
+//! `stop`, `Drop` ve açılış kurtarması aynı `restore` yolunu kullanır.
+
+use std::collections::{HashMap, HashSet};
+use std::io::{self, Read, Write};
+use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::mpsc::{self, RecvTimeoutError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
+use std::thread::{self, JoinHandle};
+use std::time::Duration;
+use std::{fs, process};
+
+use serde::{Deserialize, Serialize};
+
+use crate::pomodoro::FocusRule;
+
+const PROXY_PORT: u16 = 18420;
+const SCAN_EVERY: Duration = Duration::from_secs(2);
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    // Zehirli kilit geri almayı engellememeli.
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+// ---------------------------------------------------------------- kurallar
+
+pub fn normalize_domain(input: &str) -> Result<String, String> {
+    let lower = input.trim().to_ascii_lowercase();
+    let rest = lower.split_once("://").map_or(lower.as_str(), |(_, r)| r);
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let host = authority.rsplit('@').next().unwrap_or_default();
+    let host = host.split(':').next().unwrap_or_default();
+    let host = host.trim_start_matches("*.").trim_matches('.');
+    let host = host.strip_prefix("www.").unwrap_or(host);
+    let valid = host.contains('.')
+        && host.split('.').all(|label| {
+            !label.is_empty() && label.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        });
+    if !valid {
+        return Err("Geçerli bir alan adı girin (örn. wikipedia.org; Türkçe karakterli adlar için punycode)".into());
+    }
+    Ok(host.to_string())
+}
+
+pub fn normalize_app(input: &str) -> Result<String, String> {
+    let name = input.trim().rsplit('/').next().unwrap_or_default().to_lowercase();
+    let name = name.strip_suffix(".desktop").unwrap_or(&name);
+    if name.is_empty() {
+        return Err("Uygulama adı boş olamaz".into());
+    }
+    Ok(name.to_string())
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct Rules {
+    site_allow: Vec<String>,
+    site_block: Vec<String>,
+    app_allow: Vec<String>,
+    app_block: Vec<String>,
+}
+
+impl Rules {
+    pub fn new(rules: &[FocusRule]) -> Self {
+        let mut out = Self::default();
+        for r in rules.iter().filter(|r| r.enabled) {
+            let list = match (r.rule_type.as_str(), r.mode.as_str()) {
+                ("site", "allow") => &mut out.site_allow,
+                ("site", _) => &mut out.site_block,
+                (_, "allow") => &mut out.app_allow,
+                _ => &mut out.app_block,
+            };
+            list.push(r.value.clone());
+        }
+        out
+    }
+
+    /// `allow` kuralı varsa allowlist; `block` her durumda üstün. Loopback hep açık.
+    pub fn site_allowed(&self, host: &str) -> bool {
+        let host = host.trim_end_matches('.').to_ascii_lowercase();
+        if is_loopback(&host) {
+            return true;
+        }
+        let hit = |domain: &String| {
+            host.strip_suffix(domain.as_str()).is_some_and(|rest| rest.is_empty() || rest.ends_with('.'))
+        };
+        !self.site_block.iter().any(hit) && (self.site_allow.is_empty() || self.site_allow.iter().any(hit))
+    }
+
+    fn mode(&self) -> &'static str {
+        if !self.site_allow.is_empty() || !self.app_allow.is_empty() {
+            "allowlist"
+        } else if !self.site_block.is_empty() || !self.app_block.is_empty() {
+            "blocklist"
+        } else {
+            "none"
+        }
+    }
+}
+
+fn is_loopback(host: &str) -> bool {
+    matches!(host, "localhost" | "127.0.0.1" | "::1")
+}
+
+// ---------------------------------------------------------------- süreçler
+
+#[derive(Debug, Clone, Default)]
+pub struct Proc {
+    pub pid: i32,
+    pub ppid: i32,
+    pub uid: u32,
+    pub comm: String,
+    pub argv0: String,
+    /// systemd `app-*` biriminden uygulama adı (grafik uygulama belirtisi).
+    pub app: Option<String>,
+    pub autostart: bool,
+    pub state: char,
+    /// `/proc/<pid>/stat` başlangıç zamanı: PID yeniden kullanımını ayırt eder.
+    pub start: u64,
+}
+
+fn unescape_unit(s: &str) -> String {
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some(i) = rest.find("\\x") {
+        out.push_str(&rest[..i]);
+        match rest.get(i + 2..i + 4).and_then(|h| u8::from_str_radix(h, 16).ok()) {
+            Some(b) => {
+                out.push(b as char);
+                rest = &rest[i + 4..];
+            }
+            None => {
+                out.push_str("\\x");
+                rest = &rest[i + 2..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+fn app_from_cgroup(cgroup: &str) -> (Option<String>, bool) {
+    let Some(unit) = cgroup
+        .trim()
+        .rsplit('/')
+        .find(|s| s.starts_with("app-") && (s.ends_with(".scope") || s.ends_with(".service")))
+    else {
+        return (None, false);
+    };
+    let autostart = unit.ends_with("@autostart.service");
+    let is_scope = unit.ends_with(".scope");
+    let mut name = unit[4..].rsplit_once('.').map_or("", |(n, _)| n);
+    if let Some((n, _)) = name.split_once('@') {
+        name = n;
+    } else if is_scope {
+        if let Some((n, id)) = name.rsplit_once('-') {
+            if id.bytes().all(|b| b.is_ascii_digit()) {
+                name = n;
+            }
+        }
+    }
+    for prefix in ["flatpak-", "gnome-", "KDE-"] {
+        name = name.strip_prefix(prefix).unwrap_or(name);
+    }
+    (Some(unescape_unit(name)), autostart)
+}
+
+fn read_proc(pid: i32) -> Option<Proc> {
+    let dir = PathBuf::from(format!("/proc/{pid}"));
+    let stat = fs::read_to_string(dir.join("stat")).ok()?;
+    let (head, tail) = stat.rsplit_once(')')?;
+    let fields: Vec<&str> = tail.split_whitespace().collect();
+    let status = fs::read_to_string(dir.join("status")).ok()?;
+    let cmdline = fs::read(dir.join("cmdline")).unwrap_or_default();
+    let argv0 = String::from_utf8_lossy(cmdline.split(|b| *b == 0).next().unwrap_or_default()).into_owned();
+    let argv0 = argv0.split(" --").next().unwrap_or_default();
+    let (app, autostart) = app_from_cgroup(&fs::read_to_string(dir.join("cgroup")).unwrap_or_default());
+    Some(Proc {
+        pid,
+        ppid: fields.get(1)?.parse().ok()?,
+        uid: status.lines().find_map(|l| l.strip_prefix("Uid:"))?.split_whitespace().next()?.parse().ok()?,
+        comm: head.split_once('(')?.1.to_string(),
+        argv0: argv0.rsplit('/').next().unwrap_or_default().to_string(),
+        app,
+        autostart,
+        state: fields.first()?.chars().next()?,
+        start: fields.get(19)?.parse().ok()?,
+    })
+}
+
+impl Proc {
+    fn names(&self) -> impl Iterator<Item = String> + '_ {
+        let app = self.app.as_deref();
+        [Some(self.comm.as_str()), Some(self.argv0.as_str()), app, app.and_then(|a| a.rsplit('.').next())]
+            .into_iter()
+            .flatten()
+            .filter(|n| !n.is_empty())
+            .map(str::to_lowercase)
+    }
+
+    fn matches(&self, rules: &[String]) -> bool {
+        // comm 15 bayta kırpılır: uzun adlarda önek yeter.
+        self.names().any(|n| rules.iter().any(|r| *r == n || (n.len() == 15 && r.starts_with(&n))))
+    }
+
+    fn display_name(&self) -> String {
+        match &self.app {
+            Some(a) => a.clone(),
+            None if !self.argv0.is_empty() => self.argv0.clone(),
+            None => self.comm.clone(),
+        }
+    }
+}
+
+/// Masaüstü, sistem, kabuk, terminal ve geliştirme süreçleri: asla ihlal sayılmaz/durdurulmaz.
+fn is_protected_name(name: &str) -> bool {
+    const EXACT: &[&str] = &[
+        "sh", "bash", "zsh", "fish", "dash", "node", "claude", "codex", "sshd", "ssh-agent", "gpg-agent", "screen",
+        "foot", "kitty", "alacritty", "konsole", "yakuake", "ptyxis", "krunner", "sway", "hyprland", "xorg",
+        "xwayland", "wireplumber", "pulseaudio", "ksmserver", "ksecretd", "kactivitymanagerd", "agent",
+    ];
+    const PREFIX: &[&str] = &[
+        "photudy", "plasma", "kwin", "systemd", "dbus", "pipewire", "xdg-", "kded", "kwallet", "kglobalaccel",
+        "polkit", "t3", "fcitx", "ibus", "maliit", "gnome-shell", "gnome-session", "gnome-terminal", "sddm",
+        "startplasma", "org_kde", "baloo", "wezterm", "tmux", "webkit", "gsd-", "at-spi",
+    ];
+    let name = name.to_lowercase();
+    EXACT.contains(&name.as_str()) || PREFIX.iter().any(|p| name.starts_with(p))
+}
+
+/// Korunan PID'ler: adı korunanlar, başka kullanıcılar, Photudy'nin ataları ve torunları.
+fn protected_pids(procs: &[Proc], me: i32, uid: u32) -> HashSet<i32> {
+    let parent: HashMap<i32, i32> = procs.iter().map(|p| (p.pid, p.ppid)).collect();
+    let chain = |from: i32| std::iter::successors(Some(from), |p| parent.get(p).copied().filter(|n| *n > 0)).take(64);
+    let ancestors: HashSet<i32> = chain(me).collect();
+    procs
+        .iter()
+        .filter(|p| {
+            p.uid != uid
+                || p.pid <= 1
+                || p.names().any(|n| is_protected_name(&n))
+                || ancestors.contains(&p.pid)
+                || chain(p.pid).any(|a| a == me)
+        })
+        .map(|p| p.pid)
+        .collect()
+}
+
+fn violations<'a>(procs: &'a [Proc], rules: &Rules, me: i32, uid: u32) -> Vec<&'a Proc> {
+    let protected = protected_pids(procs, me, uid);
+    procs
+        .iter()
+        .filter(|p| !protected.contains(&p.pid))
+        .filter(|p| {
+            // Allowlist yalnızca grafik uygulamalara; arka plan servisleri hedef değil.
+            p.matches(&rules.app_block)
+                || (!rules.app_allow.is_empty() && p.app.is_some() && !p.autostart && !p.matches(&rules.app_allow))
+        })
+        .collect()
+}
+
+#[derive(Debug, Serialize, PartialEq)]
+pub struct RunningApp {
+    pub name: String,
+    pub processes: usize,
+}
+
+fn user_apps(procs: &[Proc], me: i32, uid: u32) -> Vec<RunningApp> {
+    let protected = protected_pids(procs, me, uid);
+    let mut count = std::collections::BTreeMap::new();
+    for p in procs.iter().filter(|p| !protected.contains(&p.pid) && !p.autostart) {
+        if let Some(app) = &p.app {
+            *count.entry(app.to_lowercase()).or_insert(0) += 1;
+        }
+    }
+    count.into_iter().map(|(name, processes)| RunningApp { name, processes }).collect()
+}
+
+// ---------------------------------------------------------------- sistem adaptörü
+
+pub type DndGuard = Box<dyn Send>;
+
+pub trait System: Send + Sync {
+    /// Komut çalıştırır; başarılıysa kırpılmış stdout.
+    fn run(&self, program: &str, args: &[&str]) -> Result<String, String>;
+    /// freedesktop `Inhibit`; dönen nesne düşünce engel kalkar.
+    fn inhibit(&self) -> Result<DndGuard, String>;
+    fn desktop(&self) -> String;
+    fn processes(&self) -> Vec<Proc>;
+    fn process(&self, pid: i32) -> Option<Proc>;
+    fn signal(&self, pid: i32, signal: i32) -> bool;
+}
+
+pub struct RealSystem;
+
+/// Bağlantı açık kaldıkça engel sürer; süreç çökerse KDE soket kapanınca kendisi kaldırır.
+struct Inhibitor {
+    conn: zbus::blocking::Connection,
+    cookie: u32,
+}
+
+impl Inhibitor {
+    const NAME: &'static str = "org.freedesktop.Notifications";
+    const PATH: &'static str = "/org/freedesktop/Notifications";
+}
+
+impl Drop for Inhibitor {
+    fn drop(&mut self) {
+        let _ = self.conn.call_method(Some(Self::NAME), Self::PATH, Some(Self::NAME), "UnInhibit", &(self.cookie,));
+    }
+}
+
+impl System for RealSystem {
+    fn run(&self, program: &str, args: &[&str]) -> Result<String, String> {
+        let out = Command::new(program).args(args).output().map_err(|e| format!("{program}: {e}"))?;
+        if !out.status.success() {
+            return Err(format!("{program}: {}", String::from_utf8_lossy(&out.stderr).trim()));
+        }
+        Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+    }
+
+    fn inhibit(&self) -> Result<DndGuard, String> {
+        let open = || -> zbus::Result<Inhibitor> {
+            let conn = zbus::blocking::Connection::session()?;
+            let hints: HashMap<&str, zbus::zvariant::Value> = HashMap::new();
+            let cookie = conn
+                .call_method(
+                    Some(Inhibitor::NAME),
+                    Inhibitor::PATH,
+                    Some(Inhibitor::NAME),
+                    "Inhibit",
+                    &("photudy", "Photudy Odak Modu", hints),
+                )?
+                .body()
+                .deserialize()?;
+            Ok(Inhibitor { conn, cookie })
+        };
+        open().map(|g| Box::new(g) as DndGuard).map_err(|e| e.to_string())
+    }
+
+    fn desktop(&self) -> String {
+        std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default()
+    }
+
+    fn processes(&self) -> Vec<Proc> {
+        let Ok(dir) = fs::read_dir("/proc") else { return Vec::new() };
+        dir.filter_map(|e| read_proc(e.ok()?.file_name().to_str()?.parse().ok()?)).collect()
+    }
+
+    fn process(&self, pid: i32) -> Option<Proc> {
+        read_proc(pid)
+    }
+
+    fn signal(&self, pid: i32, signal: i32) -> bool {
+        // pid <= 1 süreç grubu/init demek: asla.
+        pid > 1 && unsafe { libc::kill(pid, signal) } == 0
+    }
+}
+
+// ---------------------------------------------------------------- fail-safe
+
+#[derive(Debug, Serialize, Deserialize, Clone, Copy, PartialEq)]
+struct Paused {
+    pid: i32,
+    start: u64,
+}
+
+#[derive(Debug, Serialize, Deserialize, Default)]
+struct Failsafe {
+    owner_pid: i32,
+    owner_start: u64,
+    /// `kioslaverc` anahtarı -> önceki değer (`None`: anahtar yoktu).
+    kde_proxy: Option<Vec<(String, Option<String>)>>,
+    /// Kalıcı DND yedeği: (motor, önceki değer). D-Bus inhibit için gerekmez.
+    dnd: Option<(String, String)>,
+    paused: Vec<Paused>,
+}
+
+impl Failsafe {
+    fn load(path: &Path) -> io::Result<Option<Self>> {
+        match fs::read(path) {
+            Ok(bytes) => Ok(serde_json::from_slice(&bytes).map(Some)?),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
+    fn save(&self, path: &Path) -> Result<(), String> {
+        let tmp = path.with_extension("tmp");
+        let write = || -> io::Result<()> {
+            let mut file = fs::File::create(&tmp)?;
+            file.write_all(&serde_json::to_vec(self)?)?;
+            file.sync_all()?;
+            fs::rename(&tmp, path)
+        };
+        write().map_err(|e| format!("Fail-safe dosyası yazılamadı: {e}"))
+    }
+}
+
+const KDE_KEYS: [&str; 4] = ["ProxyType", "httpProxy", "httpsProxy", "NoProxyFor"];
+const ABSENT: &str = "__photudy_absent__";
+
+fn kde_args<'a>(key: &'a str) -> [&'a str; 6] {
+    ["--file", "kioslaverc", "--group", "Proxy Settings", "--key", key]
+}
+
+fn kde_read(sys: &dyn System) -> Result<Vec<(String, Option<String>)>, String> {
+    KDE_KEYS
+        .iter()
+        .map(|key| {
+            let mut args = kde_args(key).to_vec();
+            args.extend(["--default", ABSENT]);
+            let value = sys.run("kreadconfig6", &args)?;
+            Ok((key.to_string(), (value != ABSENT).then_some(value)))
+        })
+        .collect()
+}
+
+fn kde_write(sys: &dyn System, values: &[(String, Option<String>)]) -> Result<(), String> {
+    for (key, value) in values {
+        let mut args = kde_args(key).to_vec();
+        match value {
+            Some(v) => args.extend(["--", v.as_str()]),
+            None => args.push("--delete"),
+        }
+        sys.run("kwriteconfig6", &args)?;
+    }
+    // Çalışan KIO süreçlerine yapılandırmayı yeniden okut; başarısızlığı önemsiz.
+    let _ = sys.run(
+        "busctl",
+        &["--user", "emit", "/KIO/Scheduler", "org.kde.KIO.Scheduler", "reparseSlaveConfiguration", "s", ""],
+    );
+    Ok(())
+}
+
+const GNOME_SCHEMA: &str = "org.gnome.desktop.notifications";
+
+fn dnd_set(sys: &dyn System, engine: &str, value: &str) -> Result<(), String> {
+    match engine {
+        "dunstctl" => sys.run("dunstctl", &["set-paused", value]),
+        "swaync" => sys.run("swaync-client", &[if value == "true" { "--dnd-on" } else { "--dnd-off" }]),
+        "gnome" => sys.run("gsettings", &["set", GNOME_SCHEMA, "show-banners", value]),
+        _ => Err(format!("Bilinmeyen DND motoru: {engine}")),
+    }
+    .map(drop)
+}
+
+/// (motor, önceki değer, odak değeri) — ilk yanıt veren yedek motor.
+fn dnd_fallback(sys: &dyn System) -> Option<(&'static str, String, &'static str)> {
+    let gnome = sys.desktop().to_uppercase().contains("GNOME");
+    let probes: [(&str, &str, &[&str], &str); 3] = [
+        ("dunstctl", "dunstctl", &["is-paused"], "true"),
+        ("swaync", "swaync-client", &["--get-dnd"], "true"),
+        ("gnome", "gsettings", &["get", GNOME_SCHEMA, "show-banners"], "false"),
+    ];
+    probes.iter().filter(|p| p.0 != "gnome" || gnome).find_map(|(engine, program, args, on)| {
+        let previous = sys.run(program, args).ok()?;
+        matches!(previous.as_str(), "true" | "false").then_some((*engine, previous, *on))
+    })
+}
+
+/// Fail-safe dosyasındaki her şeyi geri alır. Başarısız kalemler dosyada kalır.
+fn restore(sys: &dyn System, path: &Path, mut state: Failsafe) -> Result<(), String> {
+    let mut errors = Vec::new();
+    for p in state.paused.drain(..) {
+        if sys.process(p.pid).is_some_and(|now| now.start == p.start) {
+            sys.signal(p.pid, libc::SIGCONT);
+        }
+    }
+    if let Some(values) = state.kde_proxy.take() {
+        if let Err(e) = kde_write(sys, &values) {
+            errors.push(e);
+            state.kde_proxy = Some(values);
+        }
+    }
+    if let Some((engine, previous)) = state.dnd.take() {
+        if let Err(e) = dnd_set(sys, &engine, &previous) {
+            errors.push(e);
+            state.dnd = Some((engine, previous));
+        }
+    }
+    if errors.is_empty() {
+        return match fs::remove_file(path) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e.to_string()),
+            _ => Ok(()),
+        };
+    }
+    state.save(path)?;
+    Err(format!("Bazı ayarlar geri alınamadı: {}", errors.join("; ")))
+}
+
+/// Başka bir canlı Photudy'nin odak oturumuna dokunma.
+fn owned_by_other(sys: &dyn System, state: &Failsafe) -> bool {
+    state.owner_pid != process::id() as i32
+        && sys
+            .process(state.owner_pid)
+            .is_some_and(|p| p.start == state.owner_start && p.comm.starts_with("photudy"))
+}
+
+// ---------------------------------------------------------------- proxy
+
+type Resolver = Arc<dyn Fn(&str, u16) -> io::Result<Vec<SocketAddr>> + Send + Sync>;
+
+fn dns() -> Resolver {
+    Arc::new(|host, port| Ok((host, port).to_socket_addrs()?.collect()))
+}
+
+struct ProxyShared {
+    rules: Arc<RwLock<Rules>>,
+    blocked: AtomicU64,
+    stop: AtomicBool,
+    resolve: Resolver,
+    port: u16,
+}
+
+pub struct FocusProxy {
+    shared: Arc<ProxyShared>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl FocusProxy {
+    /// `preferred` doluysa rastgele boş port.
+    fn start(rules: Arc<RwLock<Rules>>, preferred: u16, resolve: Resolver) -> io::Result<Self> {
+        let listener = TcpListener::bind(("127.0.0.1", preferred)).or_else(|_| TcpListener::bind("127.0.0.1:0"))?;
+        let shared = Arc::new(ProxyShared {
+            rules,
+            blocked: AtomicU64::new(0),
+            stop: AtomicBool::new(false),
+            resolve,
+            port: listener.local_addr()?.port(),
+        });
+        let s = shared.clone();
+        let thread = thread::spawn(move || {
+            for client in listener.incoming() {
+                if s.stop.load(Ordering::SeqCst) {
+                    break;
+                }
+                match client {
+                    Ok(client) => {
+                        let s = s.clone();
+                        // Bağlantı başına iş parçacığı: tek kullanıcılı lokal proxy için yeterli.
+                        thread::spawn(move || {
+                            let _ = serve(client, &s);
+                        });
+                    }
+                    Err(_) => thread::sleep(Duration::from_millis(50)),
+                }
+            }
+        });
+        Ok(Self { shared, thread: Some(thread) })
+    }
+
+    fn port(&self) -> u16 {
+        self.shared.port
+    }
+
+    fn blocked(&self) -> u64 {
+        self.shared.blocked.load(Ordering::SeqCst)
+    }
+}
+
+impl Drop for FocusProxy {
+    fn drop(&mut self) {
+        self.shared.stop.store(true, Ordering::SeqCst);
+        let _ = TcpStream::connect(("127.0.0.1", self.shared.port)); // accept'i uyandır
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+
+fn split_host_port(authority: &str, default: u16) -> Option<(String, u16)> {
+    let authority = authority.rsplit('@').next()?;
+    let (host, port) = if let Some(rest) = authority.strip_prefix('[') {
+        let (host, rest) = rest.split_once(']')?;
+        (host, rest.strip_prefix(':'))
+    } else {
+        match authority.split_once(':') {
+            Some((h, p)) => (h, Some(p)),
+            None => (authority, None),
+        }
+    };
+    let port = match port {
+        Some(p) => p.parse().ok()?,
+        None => default,
+    };
+    (!host.is_empty()).then(|| (host.to_ascii_lowercase(), port))
+}
+
+fn respond(client: &mut TcpStream, status: &str, body: &str) -> io::Result<()> {
+    write!(
+        client,
+        "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    )?;
+    client.shutdown(Shutdown::Write)
+}
+
+fn block_page(host: &str) -> String {
+    let host = host.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+    format!(
+        "<!doctype html><html lang=\"tr\"><meta charset=\"utf-8\"><title>Photudy Odak Bloğu</title>\
+         <body style=\"margin:0;min-height:100vh;display:grid;place-items:center;font-family:sans-serif;\
+         background:linear-gradient(#2c7be5,#c4ebff)\"><main style=\"background:#f4faff;border-radius:14px;\
+         padding:32px 40px;text-align:center;color:#0d2a4d;box-shadow:0 10px 30px rgba(0,25,60,.4)\">\
+         <h1>🐧 Photudy Odak Bloğu</h1><p><b>{host}</b> odak modunda izinli değil.</p>\
+         <p>Dersine dön; bu site mola saatini bekleyebilir.</p></main>"
+    )
+}
+
+fn pipe(mut from: TcpStream, mut to: TcpStream) {
+    let _ = io::copy(&mut from, &mut to);
+    let _ = to.shutdown(Shutdown::Write);
+}
+
+fn serve(mut client: TcpStream, shared: &ProxyShared) -> io::Result<()> {
+    client.set_read_timeout(Some(Duration::from_secs(30)))?;
+    let mut buf = Vec::new();
+    let mut chunk = [0; 4096];
+    let head_end = loop {
+        let n = client.read(&mut chunk)?;
+        if n == 0 {
+            return Ok(());
+        }
+        buf.extend_from_slice(&chunk[..n]);
+        if let Some(i) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+            break i + 4;
+        }
+        if buf.len() > 32 * 1024 {
+            return respond(&mut client, "431 Request Header Fields Too Large", "");
+        }
+    };
+    let head = String::from_utf8_lossy(&buf[..head_end]).into_owned();
+    let mut lines = head.split("\r\n");
+    let mut request = lines.next().unwrap_or_default().split(' ');
+    let (method, target) = (request.next().unwrap_or_default(), request.next().unwrap_or_default());
+    let connect = method.eq_ignore_ascii_case("CONNECT");
+    let parsed = if connect {
+        split_host_port(target, 443).map(|hp| (hp, String::new()))
+    } else {
+        target.get(..7).filter(|s| s.eq_ignore_ascii_case("http://")).and_then(|_| {
+            let rest = &target[7..];
+            let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+            let path = &rest[end..];
+            let path = if path.starts_with('/') { path.to_string() } else { format!("/{path}") };
+            split_host_port(&rest[..end], 80).map(|hp| (hp, path))
+        })
+    };
+    let Some(((host, port), path)) = parsed else {
+        return respond(&mut client, "400 Bad Request", "");
+    };
+    let allowed = shared.rules.read().unwrap_or_else(PoisonError::into_inner).site_allowed(&host);
+    if !allowed {
+        shared.blocked.fetch_add(1, Ordering::SeqCst);
+        return respond(&mut client, "403 Forbidden", &block_page(&host));
+    }
+    if port == shared.port && is_loopback(&host) {
+        return respond(&mut client, "508 Loop Detected", ""); // kendine bağlanma döngüsü
+    }
+    let upstream = (shared.resolve)(&host, port)
+        .ok()
+        .and_then(|addrs| addrs.iter().find_map(|a| TcpStream::connect_timeout(a, Duration::from_secs(10)).ok()));
+    let Some(mut upstream) = upstream else {
+        return respond(&mut client, "502 Bad Gateway", "");
+    };
+    client.set_read_timeout(None)?;
+    if connect {
+        client.write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n")?;
+    } else {
+        // `Connection: close`: her istek yeni bağlantı, her istek yeniden filtrelenir.
+        let mut out = format!("{method} {path} HTTP/1.1\r\n");
+        for line in lines.filter(|l| !l.is_empty()) {
+            let name = line.split(':').next().unwrap_or_default().to_ascii_lowercase();
+            if !matches!(name.as_str(), "connection" | "proxy-connection" | "keep-alive" | "proxy-authorization") {
+                out.push_str(line);
+                out.push_str("\r\n");
+            }
+        }
+        out.push_str("Connection: close\r\n\r\n");
+        upstream.write_all(out.as_bytes())?;
+    }
+    upstream.write_all(&buf[head_end..])?;
+    let (c, u) = (client.try_clone()?, upstream.try_clone()?);
+    let up = thread::spawn(move || pipe(c, u));
+    pipe(upstream, client);
+    let _ = up.join();
+    Ok(())
+}
+
+// ---------------------------------------------------------------- yönetici
+
+#[derive(Debug, Clone, Copy, Serialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum AppPolicy {
+    Warn,
+    Pause,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct FocusOptions {
+    pub enable_dnd: bool,
+    pub enable_site_proxy: bool,
+    pub apply_system_proxy: bool,
+    pub enable_app_guard: bool,
+    pub app_policy: AppPolicy,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Violation {
+    pub pid: i32,
+    pub name: String,
+    pub paused: bool,
+}
+
+#[derive(Debug, Serialize)]
+pub struct FocusStatus {
+    pub active: bool,
+    pub dnd_active: bool,
+    pub dnd_engine: Option<String>,
+    pub proxy_address: Option<String>,
+    pub system_proxy_applied: bool,
+    pub blocked_count: u64,
+    pub app_guard: bool,
+    pub app_policy: AppPolicy,
+    pub violations: Vec<Violation>,
+    /// "allowlist" | "blocklist" | "none"
+    pub protection_mode: &'static str,
+    pub warnings: Vec<String>,
+}
+
+struct Session {
+    dnd: Option<DndGuard>,
+    dnd_engine: Option<String>,
+    proxy: Option<FocusProxy>,
+    system_proxy: bool,
+    monitor: Option<(mpsc::Sender<()>, JoinHandle<()>)>,
+    found: Arc<Mutex<Vec<Violation>>>,
+    policy: AppPolicy,
+    warnings: Vec<String>,
+}
+
+struct Ctx {
+    sys: Arc<dyn System>,
+    failsafe: PathBuf,
+    uid: u32,
+}
+
+pub struct FocusManager {
+    ctx: Arc<Ctx>,
+    rules: Arc<RwLock<Rules>>,
+    session: Mutex<Option<Session>>,
+    preferred_port: u16,
+    resolve: Resolver,
+}
+
+/// Bir tarama turu: ihlalleri listele, `Pause` ise durdur, artık ihlal olmayanı sürdür.
+fn scan(ctx: &Ctx, rules: &Rules, policy: AppPolicy, found: &Mutex<Vec<Violation>>) -> Result<(), String> {
+    let procs = ctx.sys.processes();
+    let me = process::id() as i32;
+    let bad = violations(&procs, rules, me, ctx.uid);
+    let mut state = Failsafe::load(&ctx.failsafe).map_err(|e| e.to_string())?.ok_or("Fail-safe dosyası yok")?;
+    let before = state.paused.clone();
+    let mut to_stop = Vec::new();
+    if policy == AppPolicy::Pause {
+        let bad_pids: HashSet<i32> = bad.iter().map(|p| p.pid).collect();
+        state.paused.retain(|p| {
+            let alive = procs.iter().any(|x| x.pid == p.pid && x.start == p.start);
+            if alive && !bad_pids.contains(&p.pid) {
+                ctx.sys.signal(p.pid, libc::SIGCONT);
+                return false;
+            }
+            alive
+        });
+        for p in &bad {
+            let entry = Paused { pid: p.pid, start: p.start };
+            // Zaten durdurulmuş (kullanıcının Ctrl+Z'si) süreci sahiplenme.
+            if !state.paused.contains(&entry) && !matches!(p.state, 'T' | 't' | 'Z') {
+                state.paused.push(entry);
+                to_stop.push(p.pid);
+            }
+        }
+    }
+    if state.paused != before {
+        state.save(&ctx.failsafe)?; // önce kayıt, sonra SIGSTOP
+    }
+    for pid in to_stop {
+        ctx.sys.signal(pid, libc::SIGSTOP);
+    }
+    let mut list = Vec::new();
+    let mut seen = HashSet::new();
+    for p in bad {
+        let name = p.display_name();
+        if seen.insert(name.to_lowercase()) {
+            let paused = state.paused.iter().any(|x| x.pid == p.pid);
+            list.push(Violation { pid: p.pid, name, paused });
+        }
+    }
+    *lock(found) = list;
+    Ok(())
+}
+
+impl FocusManager {
+    pub fn new(sys: Arc<dyn System>, failsafe: PathBuf) -> Self {
+        let uid = sys.process(process::id() as i32).map_or(u32::MAX, |p| p.uid);
+        Self {
+            ctx: Arc::new(Ctx { sys, failsafe, uid }),
+            rules: Arc::default(),
+            session: Mutex::new(None),
+            preferred_port: PROXY_PORT,
+            resolve: dns(),
+        }
+    }
+
+    pub fn set_rules(&self, rules: &[FocusRule]) {
+        *self.rules.write().unwrap_or_else(PoisonError::into_inner) = Rules::new(rules);
+    }
+
+    pub fn start(&self, options: FocusOptions) -> Result<FocusStatus, String> {
+        let mut slot = lock(&self.session);
+        self.end(&mut slot)?;
+        self.recover_locked()?;
+        let sys = self.ctx.sys.as_ref();
+        let me = process::id() as i32;
+        let mut state = Failsafe {
+            owner_pid: me,
+            owner_start: sys.process(me).map_or(0, |p| p.start),
+            ..Failsafe::default()
+        };
+        state.save(&self.ctx.failsafe)?;
+        let mut s = Session {
+            dnd: None,
+            dnd_engine: None,
+            proxy: None,
+            system_proxy: false,
+            monitor: None,
+            found: Arc::default(),
+            policy: options.app_policy,
+            warnings: Vec::new(),
+        };
+
+        if options.enable_dnd {
+            match sys.inhibit() {
+                Ok(guard) => {
+                    s.dnd = Some(guard);
+                    s.dnd_engine = Some(if sys.desktop().to_uppercase().contains("KDE") { "KDE Plasma" } else { "freedesktop" }.into());
+                }
+                Err(e) => match dnd_fallback(sys) {
+                    Some((engine, previous, on)) => {
+                        state.dnd = Some((engine.to_string(), previous));
+                        state.save(&self.ctx.failsafe)?;
+                        match dnd_set(sys, engine, on) {
+                            Ok(()) => s.dnd_engine = Some(engine.to_string()),
+                            Err(e) => s.warnings.push(format!("Bildirim engellenemedi: {e}")),
+                        }
+                    }
+                    None => s.warnings.push(format!("Bildirim engellenemedi: {e}")),
+                },
+            }
+        }
+
+        if options.enable_site_proxy {
+            match FocusProxy::start(self.rules.clone(), self.preferred_port, self.resolve.clone()) {
+                Ok(proxy) => {
+                    if options.apply_system_proxy {
+                        let url = format!("http://127.0.0.1:{}", proxy.port());
+                        let applied = kde_read(sys).and_then(|previous| {
+                            state.kde_proxy = Some(previous);
+                            state.save(&self.ctx.failsafe)?;
+                            let values = ["1", url.as_str(), url.as_str(), "localhost,127.0.0.1"];
+                            let values: Vec<_> =
+                                KDE_KEYS.iter().zip(values).map(|(k, v)| (k.to_string(), Some(v.to_string()))).collect();
+                            kde_write(sys, &values)
+                        });
+                        match applied {
+                            Ok(()) => s.system_proxy = true,
+                            Err(e) => {
+                                // Yarım yazılmış olabilir: hemen geri al.
+                                if let Some(previous) = state.kde_proxy.take() {
+                                    if kde_write(sys, &previous).is_err() {
+                                        state.kde_proxy = Some(previous);
+                                    }
+                                    state.save(&self.ctx.failsafe)?;
+                                }
+                                s.warnings.push(format!("Sistem proxy ayarlanamadı: {e}"));
+                            }
+                        }
+                    }
+                    s.proxy = Some(proxy);
+                }
+                Err(e) => s.warnings.push(format!("Site filtresi başlatılamadı: {e}")),
+            }
+        }
+
+        if options.enable_app_guard {
+            let (tx, rx) = mpsc::channel();
+            let (ctx, rules, found, policy) = (self.ctx.clone(), self.rules.clone(), s.found.clone(), s.policy);
+            let tick = move || {
+                let rules = rules.read().unwrap_or_else(PoisonError::into_inner).clone();
+                if let Err(e) = scan(&ctx, &rules, policy, &found) {
+                    eprintln!("odak taraması: {e}");
+                }
+            };
+            tick();
+            let thread = thread::spawn(move || {
+                while let Err(RecvTimeoutError::Timeout) = rx.recv_timeout(SCAN_EVERY) {
+                    tick();
+                }
+            });
+            s.monitor = Some((tx, thread));
+        }
+
+        *slot = Some(s);
+        Ok(self.status_of(&slot))
+    }
+
+    /// İzleyici önce durur (yeni SIGSTOP olmasın), sonra dosyadaki her şey geri alınır.
+    fn end(&self, slot: &mut Option<Session>) -> Result<(), String> {
+        let Some(mut s) = slot.take() else { return Ok(()) };
+        if let Some((tx, thread)) = s.monitor.take() {
+            drop(tx);
+            let _ = thread.join();
+        }
+        s.dnd.take();
+        let restored = self.recover_locked();
+        drop(s); // proxy, sistem ayarı geri döndükten sonra kapanır
+        restored
+    }
+
+    fn recover_locked(&self) -> Result<(), String> {
+        let path = &self.ctx.failsafe;
+        match Failsafe::load(path) {
+            Ok(None) => Ok(()),
+            Ok(Some(state)) if owned_by_other(self.ctx.sys.as_ref(), &state) => {
+                Err("Başka bir Photudy penceresi odak modunda".into())
+            }
+            Ok(Some(state)) => restore(self.ctx.sys.as_ref(), path, state),
+            Err(e) => {
+                let _ = fs::rename(path, path.with_extension("bad"));
+                Err(format!("Fail-safe dosyası okunamadı, sistem proxy ayarlarını kontrol edin: {e}"))
+            }
+        }
+    }
+
+    pub fn stop(&self) -> Result<FocusStatus, String> {
+        let mut slot = lock(&self.session);
+        if slot.is_some() {
+            self.end(&mut slot)?;
+        } else {
+            self.recover_locked()?; // acil kaldırma: oturum yoksa da artık bırakma
+        }
+        Ok(self.status_of(&slot))
+    }
+
+    /// Açılış kurtarması; aktif oturuma dokunmaz.
+    pub fn recover(&self) -> Result<(), String> {
+        let slot = lock(&self.session);
+        if slot.is_some() {
+            return Ok(());
+        }
+        self.recover_locked()
+    }
+
+    pub fn status(&self) -> FocusStatus {
+        self.status_of(&lock(&self.session))
+    }
+
+    fn status_of(&self, session: &Option<Session>) -> FocusStatus {
+        let s = session.as_ref();
+        let proxy = s.and_then(|s| s.proxy.as_ref());
+        FocusStatus {
+            active: s.is_some(),
+            dnd_active: s.is_some_and(|s| s.dnd_engine.is_some()),
+            dnd_engine: s.and_then(|s| s.dnd_engine.clone()),
+            proxy_address: proxy.map(|p| format!("127.0.0.1:{}", p.port())),
+            system_proxy_applied: s.is_some_and(|s| s.system_proxy),
+            blocked_count: proxy.map_or(0, FocusProxy::blocked),
+            app_guard: s.is_some_and(|s| s.monitor.is_some()),
+            app_policy: s.map_or(AppPolicy::Warn, |s| s.policy),
+            violations: s.map_or_else(Vec::new, |s| lock(&s.found).clone()),
+            protection_mode: self.rules.read().unwrap_or_else(PoisonError::into_inner).mode(),
+            warnings: s.map_or_else(Vec::new, |s| s.warnings.clone()),
+        }
+    }
+
+    pub fn running_apps(&self) -> Vec<RunningApp> {
+        user_apps(&self.ctx.sys.processes(), process::id() as i32, self.ctx.uid)
+    }
+}
+
+impl Drop for FocusManager {
+    fn drop(&mut self) {
+        let mut slot = lock(&self.session);
+        if let Err(e) = self.end(&mut slot) {
+            eprintln!("odak modu geri alınamadı: {e}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Bellek içi sistem: gerçek KDE/DND/süreçlere hiç dokunmaz.
+    #[derive(Default)]
+    struct Mock {
+        kde: Mutex<HashMap<String, String>>,
+        dunst: Mutex<String>,
+        procs: Mutex<Vec<Proc>>,
+        signals: Mutex<Vec<(i32, i32)>>,
+        inhibited: Arc<AtomicBool>,
+        no_dbus: bool,
+    }
+
+    struct Release(Arc<AtomicBool>);
+    impl Drop for Release {
+        fn drop(&mut self) {
+            self.0.store(false, Ordering::SeqCst);
+        }
+    }
+
+    impl System for Mock {
+        fn run(&self, program: &str, args: &[&str]) -> Result<String, String> {
+            match program {
+                "kreadconfig6" => Ok(lock(&self.kde).get(args[5]).cloned().unwrap_or_else(|| args[7].into())),
+                "kwriteconfig6" => {
+                    if args[6] == "--delete" {
+                        lock(&self.kde).remove(args[5]);
+                    } else {
+                        lock(&self.kde).insert(args[5].into(), args[7].into());
+                    }
+                    Ok(String::new())
+                }
+                "busctl" => Ok(String::new()),
+                "dunstctl" if args[0] == "is-paused" => Ok(lock(&self.dunst).clone()),
+                "dunstctl" => {
+                    *lock(&self.dunst) = args[1].into();
+                    Ok(String::new())
+                }
+                _ => Err("yok".into()),
+            }
+        }
+        fn inhibit(&self) -> Result<DndGuard, String> {
+            if self.no_dbus {
+                return Err("D-Bus yok".into());
+            }
+            self.inhibited.store(true, Ordering::SeqCst);
+            Ok(Box::new(Release(self.inhibited.clone())))
+        }
+        fn desktop(&self) -> String {
+            "KDE".into()
+        }
+        fn processes(&self) -> Vec<Proc> {
+            lock(&self.procs).clone()
+        }
+        fn process(&self, pid: i32) -> Option<Proc> {
+            self.processes().into_iter().find(|p| p.pid == pid)
+        }
+        fn signal(&self, pid: i32, signal: i32) -> bool {
+            lock(&self.signals).push((pid, signal));
+            true
+        }
+    }
+
+    fn me() -> i32 {
+        process::id() as i32
+    }
+
+    fn proc_(pid: i32, ppid: i32, comm: &str, app: Option<&str>) -> Proc {
+        Proc { pid, ppid, uid: 1000, comm: comm.into(), argv0: comm.into(), app: app.map(Into::into), state: 'S', start: pid as u64, ..Proc::default() }
+    }
+
+    fn desktop_procs() -> Vec<Proc> {
+        vec![
+            proc_(me(), 50, "photudy", Some("photudy")),
+            proc_(50, 1, "konsole", Some("org.kde.konsole")),
+            proc_(51, 50, "cargo", Some("org.kde.konsole")),
+            proc_(me() + 1, me(), "WebKitWebProces", Some("photudy")),
+            proc_(60, 1, "plasmashell", None),
+            proc_(61, 1, "systemd", None),
+            proc_(70, 1, "discord", Some("com.discordapp.Discord")),
+            proc_(71, 1, "okular", Some("org.kde.okular")),
+            proc_(72, 1, "somedaemon", None),
+            proc_(73, 1, "t3code", Some("t3code")),
+            Proc { uid: 0, ..proc_(80, 1, "discord", None) },
+        ]
+    }
+
+    fn rule(rule_type: &str, value: &str, mode: &str) -> FocusRule {
+        FocusRule { id: 0, rule_type: rule_type.into(), value: value.into(), mode: mode.into(), enabled: true }
+    }
+
+    fn manager(mock: &Arc<Mock>, dir: &Path) -> FocusManager {
+        let mut m = FocusManager::new(mock.clone(), dir.join("focus_failsafe.json"));
+        m.preferred_port = 0;
+        m
+    }
+
+    fn mock(no_dbus: bool) -> Arc<Mock> {
+        let m = Mock { no_dbus, procs: Mutex::new(desktop_procs()), ..Mock::default() };
+        *lock(&m.dunst) = "false".into();
+        lock(&m.kde).insert("ProxyType".into(), "0".into());
+        lock(&m.kde).insert("httpProxy".into(), "http://eski:3128".into());
+        Arc::new(m)
+    }
+
+    fn all(policy: AppPolicy) -> FocusOptions {
+        FocusOptions { enable_dnd: true, enable_site_proxy: true, apply_system_proxy: true, enable_app_guard: true, app_policy: policy }
+    }
+
+    #[test]
+    fn domain_normalization_and_matching() {
+        for input in ["https://www.wikipedia.org/wiki/X", "WIKIPEDIA.ORG.", "*.wikipedia.org", "wikipedia.org:443"] {
+            assert_eq!(normalize_domain(input).unwrap(), "wikipedia.org", "{input}");
+        }
+        assert_eq!(normalize_domain("http://wikipedia.org@evil.com/").unwrap(), "evil.com");
+        for bad in ["", "wikipedia", "a b.com", "a..com", "örnek.com"] {
+            assert!(normalize_domain(bad).is_err(), "{bad}");
+        }
+        let allow = Rules::new(&[rule("site", "wikipedia.org", "allow"), rule("site", "de.wikipedia.org", "block")]);
+        for ok in ["wikipedia.org", "tr.wikipedia.org", "TR.Wikipedia.Org.", "localhost", "127.0.0.1", "::1"] {
+            assert!(allow.site_allowed(ok), "{ok}");
+        }
+        for no in ["evilwikipedia.org", "wikipedia.org.evil.com", "de.wikipedia.org", "youtube.com"] {
+            assert!(!allow.site_allowed(no), "{no}");
+        }
+        let block = Rules::new(&[rule("site", "youtube.com", "block")]);
+        assert!(block.site_allowed("wikipedia.org") && !block.site_allowed("m.youtube.com"));
+        assert_eq!(normalize_app("/usr/bin/Discord").unwrap(), "discord");
+    }
+
+    #[test]
+    fn protected_processes_are_never_violations() {
+        let procs = desktop_procs();
+        let names = |rules: &[FocusRule]| -> Vec<i32> {
+            violations(&procs, &Rules::new(rules), me(), 1000).iter().map(|p| p.pid).collect()
+        };
+        // Korunanlar açıkça engellense bile ihlal olmaz.
+        let hostile: Vec<_> = ["photudy", "plasmashell", "systemd", "konsole", "cargo", "webkitwebproces", "t3code"]
+            .iter()
+            .map(|v| rule("app", v, "block"))
+            .collect();
+        assert!(names(&hostile).is_empty());
+        assert_eq!(names(&[rule("app", "okular", "allow")]), [70]);
+        assert_eq!(names(&[rule("app", "discord", "block")]), [70]);
+        assert!(names(&[]).is_empty());
+        let apps: Vec<_> = user_apps(&procs, me(), 1000).into_iter().map(|a| a.name).collect();
+        assert_eq!(apps, ["com.discordapp.discord", "org.kde.okular"]);
+    }
+
+    #[test]
+    fn cgroup_app_names_and_live_proc() {
+        let name = |unit: &str| app_from_cgroup(&format!("0::/user.slice/app.slice/{unit}\n"));
+        assert_eq!(name("app-org.kde.konsole@a1b2.service"), (Some("org.kde.konsole".into()), false));
+        assert_eq!(name("app-flatpak-com.discordapp.Discord-4242.scope").0.unwrap(), "com.discordapp.Discord");
+        assert_eq!(name("app-KDE-google\\x2dchrome-99.scope").0.unwrap(), "google-chrome");
+        assert!(name("app-org.kde.kdeconnect@autostart.service").1);
+        assert_eq!(name("plasma-plasmashell.service").0, None);
+        // Salt okunur gerçek /proc ayrıştırması: yalnızca kendimiz.
+        let own = read_proc(me()).unwrap();
+        assert!(own.start > 0 && !own.comm.is_empty());
+    }
+
+    fn get(addr: &str, request: &str) -> String {
+        let mut s = TcpStream::connect(addr).unwrap();
+        s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        s.write_all(request.as_bytes()).unwrap();
+        let mut out = String::new();
+        s.read_to_string(&mut out).unwrap();
+        out
+    }
+
+    #[test]
+    fn proxy_passes_allowed_and_blocks_others_over_loopback() {
+        let server = TcpListener::bind("127.0.0.1:0").unwrap();
+        let target = server.local_addr().unwrap();
+        thread::spawn(move || {
+            for stream in server.incoming() {
+                let mut s = stream.unwrap();
+                let mut buf = [0; 2048];
+                let n = s.read(&mut buf).unwrap();
+                let line = String::from_utf8_lossy(&buf[..n]).lines().next().unwrap_or_default().to_string();
+                let _ = write!(s, "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{line}");
+            }
+        });
+        let rules = Arc::new(RwLock::new(Rules::new(&[rule("site", "ders.test", "allow")])));
+        let proxy = FocusProxy::start(rules, 0, Arc::new(move |_: &str, _| Ok(vec![target]))).unwrap();
+        let addr = format!("127.0.0.1:{}", proxy.port());
+
+        let ok = get(&addr, "GET http://not.ders.test/konu?a=1 HTTP/1.1\r\nHost: not.ders.test\r\n\r\n");
+        assert!(ok.starts_with("HTTP/1.1 200") && ok.ends_with("GET /konu?a=1 HTTP/1.1"), "{ok}");
+        let tunnel = get(&addr, "CONNECT ders.test:443 HTTP/1.1\r\n\r\nPING / TLS\r\n\r\n");
+        assert!(tunnel.contains("200 Connection Established") && tunnel.ends_with("PING / TLS"), "{tunnel}");
+        assert_eq!(proxy.blocked(), 0);
+
+        for request in ["GET http://oyun.test/ HTTP/1.1\r\n\r\n", "CONNECT evilders.test:443 HTTP/1.1\r\n\r\n"] {
+            let out = get(&addr, request);
+            assert!(out.starts_with("HTTP/1.1 403") && out.contains("Photudy Odak Bloğu"), "{out}");
+        }
+        assert_eq!(proxy.blocked(), 2);
+        drop(proxy);
+        assert!(TcpStream::connect(&addr).is_err());
+    }
+
+    #[test]
+    fn start_stop_restores_everything() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mock = mock(false);
+        let original = lock(&mock.kde).clone();
+        let m = manager(&mock, tmp.path());
+        m.set_rules(&[rule("app", "discord", "block")]);
+        let status = m.start(all(AppPolicy::Pause)).unwrap();
+        assert!(status.active && status.dnd_active && status.system_proxy_applied && status.app_guard);
+        assert_eq!(status.violations.len(), 1);
+        assert!(status.violations[0].paused);
+        assert!(mock.inhibited.load(Ordering::SeqCst));
+        assert_eq!(*lock(&mock.signals), [(70, libc::SIGSTOP)]);
+        assert_eq!(lock(&mock.kde)["httpProxy"], format!("http://{}", status.proxy_address.unwrap()));
+
+        // İkinci başlatma yedeği kendi değerleriyle ezmemeli.
+        m.start(all(AppPolicy::Pause)).unwrap();
+        assert!(!m.stop().unwrap().active);
+        assert_eq!(*lock(&mock.kde), original);
+        assert!(!mock.inhibited.load(Ordering::SeqCst));
+        assert_eq!(lock(&mock.signals).last(), Some(&(70, libc::SIGCONT)));
+        assert!(!tmp.path().join("focus_failsafe.json").exists());
+
+        m.start(all(AppPolicy::Warn)).unwrap();
+        drop(m); // Drop da geri alır
+        assert_eq!(*lock(&mock.kde), original);
+    }
+
+    #[test]
+    fn crash_recovery_from_failsafe_file() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mock = mock(true); // D-Bus yok: dunstctl yedeği kalıcıdır
+        let original = lock(&mock.kde).clone();
+        let m = manager(&mock, tmp.path());
+        m.set_rules(&[rule("app", "discord", "block")]);
+        assert_eq!(m.start(all(AppPolicy::Pause)).unwrap().dnd_engine.as_deref(), Some("dunstctl"));
+        assert_eq!(*lock(&mock.dunst), "true");
+        std::mem::forget(m); // çökme: Drop çalışmaz
+
+        let path = tmp.path().join("focus_failsafe.json");
+        let state = Failsafe::load(&path).unwrap().unwrap();
+        assert_eq!(state.paused, [Paused { pid: 70, start: 70 }]);
+        manager(&mock, tmp.path()).recover().unwrap();
+        assert_eq!(*lock(&mock.kde), original);
+        assert_eq!(*lock(&mock.dunst), "false");
+        assert_eq!(lock(&mock.signals).last(), Some(&(70, libc::SIGCONT)));
+        assert!(!path.exists());
+
+        // Başka canlı Photudy'nin oturumuna dokunulmaz; PID yeniden kullanılmışsa sinyal yok.
+        lock(&mock.procs).push(proc_(90, 1, "photudy", None));
+        Failsafe { owner_pid: 90, owner_start: 90, ..Failsafe::default() }.save(&path).unwrap();
+        assert!(manager(&mock, tmp.path()).recover().is_err() && path.exists());
+        let signals = lock(&mock.signals).len();
+        Failsafe { paused: vec![Paused { pid: 70, start: 1 }], ..Failsafe::default() }.save(&path).unwrap();
+        manager(&mock, tmp.path()).recover().unwrap();
+        assert_eq!(lock(&mock.signals).len(), signals);
+
+        fs::write(&path, b"{bozuk").unwrap();
+        assert!(manager(&mock, tmp.path()).recover().is_err() && !path.exists());
+    }
+}

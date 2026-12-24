@@ -1,0 +1,218 @@
+import { translateMessage } from "../lib/errors";
+import { UI_LANGS, useI18n, type Key, type Params } from "../lib/i18n";
+import { DatabaseBackup, Palette, Timer } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import AeroButton from "../components/aero/AeroButton";
+import AeroWindow from "../components/aero/AeroWindow";
+import { load, saveSettings, useTimer } from "../components/pomodoro/timer";
+import { AUTO_TTS_KEY, ipc, isDesktop, type AppPaths, type Health } from "../lib/ipc";
+import type { Theme } from "../lib/theme";
+
+interface Props {
+  theme: Theme;
+  onChooseTheme: (theme: Theme) => void;
+  bubble: boolean;
+  onChooseBubble: (on: boolean) => void;
+}
+
+const DURATIONS = ["work", "short", "long"] as const;
+
+/** Geri yükleme sayfayı yeniler; başarı mesajı yenilemeden sonra gösterilir. */
+const FLASH_KEY = "photudy_restore_message";
+
+/** Metin değil anahtar saklanır: dil değişince bildirim de çevrilir. */
+type Notice = { key?: Key; params?: Params; error?: string };
+
+function takeFlash(): Notice {
+  try {
+    const params = sessionStorage.getItem(FLASH_KEY);
+    return params ? { key: "settings.restored", params: JSON.parse(params) } : {};
+  } catch {
+    return {};
+  }
+}
+
+export default function SettingsView({ theme, onChooseTheme, bubble, onChooseBubble }: Props) {
+  const { t, lang, setLang } = useI18n();
+  const { settings } = useTimer();
+  const [autoTts, setAutoTts] = useState(false);
+  const [health, setHealth] = useState<Health | null>(null);
+  const [paths, setPaths] = useState<AppPaths | null>(null);
+  const [pending, setPending] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<Notice>(takeFlash);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const fail = (e: unknown) => setNotice({ error: String(e) });
+
+  useEffect(() => {
+    try {
+      sessionStorage.removeItem(FLASH_KEY);
+    } catch {
+      /* yok say */
+    }
+    load();
+    ipc.getSettings().then((all) => setAutoTts(all[AUTO_TTS_KEY] === "1"), fail);
+    Promise.all([ipc.healthCheck(), ipc.getAppPaths()]).then(([h, p]) => {
+      setHealth(h);
+      setPaths(p);
+    }, fail);
+  }, []);
+
+  const run = async (action: () => Promise<void>) => {
+    setBusy(true);
+    setNotice({});
+    try {
+      await action();
+    } catch (e) {
+      fail(e);
+    }
+    setBusy(false);
+  };
+
+  const backup = () =>
+    run(async () => {
+      const saved = await ipc.exportBackup();
+      setNotice({ key: "settings.saved", params: { path: saved } });
+    });
+
+  const restore = (file: File) =>
+    run(async () => {
+      setPending(null);
+      const { counts } = await ipc.importBackup(new Uint8Array(await file.arrayBuffer()));
+      const summary = { books: counts.books ?? 0, cards: counts.flashcards ?? 0, tasks: counts.daily_tasks ?? 0 };
+      try {
+        sessionStorage.setItem(FLASH_KEY, JSON.stringify(summary));
+      } catch {
+        /* yok say */
+      }
+      window.location.reload();
+    });
+
+  return (
+    <div className="mx-auto grid max-w-5xl items-start gap-5 min-[860px]:grid-cols-2">
+      <h1 className="sr-only">{t("nav.settings")}</h1>
+      <div className="space-y-5">
+        <AeroWindow title={t("settings.appearance")} icon={<Palette size={15} aria-hidden />} bodyClassName="flex flex-wrap gap-2 p-4">
+          {(["light", "dark"] as const).map((mode) => (
+            <AeroButton key={mode} variant={theme === mode ? "blue" : "white"} aria-pressed={theme === mode} onClick={() => onChooseTheme(mode)}>
+              {t(`settings.${mode}`)}
+            </AeroButton>
+          ))}
+          <label className="flex w-full items-center gap-2 text-sm font-bold">
+            <input type="checkbox" checked={bubble} onChange={(e) => onChooseBubble(e.target.checked)} />
+            {t("settings.bubble")}
+          </label>
+          <div role="group" aria-label={t("settings.language")} className="flex w-full flex-wrap items-center gap-2">
+            <span className="text-sm font-bold">{t("settings.language")}</span>
+            {UI_LANGS.map(({ id, name }) => (
+              <AeroButton key={id} lang={id} variant={lang === id ? "blue" : "white"} aria-pressed={lang === id} onClick={() => setLang(id)}>
+                {name}
+              </AeroButton>
+            ))}
+          </div>
+        </AeroWindow>
+
+        <AeroWindow title={t("settings.study")} icon={<Timer size={15} aria-hidden />} bodyClassName="space-y-3 p-4">
+          <fieldset className="grid grid-cols-3 gap-2">
+            <legend className="mb-1 text-sm font-bold">{t("settings.durations")}</legend>
+            {DURATIONS.map((key) => (
+              <label key={key} className="text-xs font-bold">
+                {t(`settings.${key}`)}
+                <input
+                  // Kayıtlı (sınırlanmış) değer değişince alan yeniden kurulur.
+                  key={settings[key]}
+                  type="number"
+                  min={1}
+                  max={180}
+                  defaultValue={settings[key]}
+                  onBlur={(e) => {
+                    const value = Number(e.target.value);
+                    if (value !== settings[key]) saveSettings({ [key]: value });
+                  }}
+                  onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                  className="aero-inset mt-1 w-full px-2 py-1 text-sm"
+                />
+              </label>
+            ))}
+          </fieldset>
+          <label className="flex items-center gap-2 text-sm font-bold">
+            <input
+              type="checkbox"
+              checked={autoTts}
+              onChange={(e) => {
+                setAutoTts(e.target.checked);
+                ipc.setSetting(AUTO_TTS_KEY, e.target.checked ? "1" : "0").catch(fail);
+              }}
+            />
+            {t("settings.autoTts")}
+          </label>
+        </AeroWindow>
+      </div>
+
+      <div className="space-y-5">
+        <AeroWindow title={t("settings.data")} icon={<DatabaseBackup size={15} aria-hidden />} bodyClassName="space-y-3 p-4">
+          <AeroButton variant="green" className="w-full" disabled={busy} onClick={() => void backup()}>
+            {t("settings.backup", { ext: isDesktop ? ".zip" : ".json" })}
+          </AeroButton>
+          <AeroButton variant="white" className="w-full" disabled={busy} onClick={() => fileInput.current?.click()}>
+            {t("settings.restore")}
+          </AeroButton>
+          <input
+            ref={fileInput}
+            type="file"
+            accept={isDesktop ? ".zip" : ".json"}
+            aria-label={t("settings.backupFile")}
+            className="hidden"
+            onChange={(e) => {
+              setPending(e.target.files?.[0] ?? null);
+              setNotice({});
+              e.target.value = "";
+            }}
+          />
+          {pending && (
+            <div role="alertdialog" aria-label={t("settings.restoreConfirmLabel")} className="aero-inset space-y-2 p-3 text-sm">
+              <p>
+                {t("settings.restoreQuestion", { name: pending.name })}
+              </p>
+              <div className="flex gap-2">
+                <AeroButton onClick={() => void restore(pending)}>{t("settings.restoreYes")}</AeroButton>
+                <AeroButton variant="white" onClick={() => setPending(null)}>
+                  {t("common.cancel")}
+                </AeroButton>
+              </div>
+            </div>
+          )}
+          {busy && (
+            <p role="status" className="text-sm font-bold">
+              {t("settings.processing")}
+            </p>
+          )}
+          {(notice.key || notice.error) && (
+            <p
+              role={notice.error ? "alert" : "status"}
+              className={`rounded border p-2 text-sm break-words ${notice.error ? "border-red-400 bg-red-100 text-red-900" : "border-green-500 bg-green-100 text-green-900"}`}
+            >
+              {notice.key ? t(notice.key, notice.params) : translateMessage(notice.error!)}
+            </p>
+          )}
+          <p className="text-xs text-(--ink-soft)">{t("settings.privacy")}</p>
+        </AeroWindow>
+
+        <details className="aero-inset p-3 text-sm">
+          <summary className="cursor-pointer font-bold">{t("settings.sysInfo")}</summary>
+          <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+            <dt className="font-bold">{t("settings.offline")}</dt>
+            <dd>{t("settings.offlineYes")}</dd>
+            <dt className="font-bold">{t("settings.database")}</dt>
+            <dd>{t(!isDesktop ? "settings.dbBrowser" : !health ? "settings.dbChecking" : health.ok ? "settings.dbOk" : "settings.dbBad")}</dd>
+            <dt className="font-bold">{t("settings.dataFolder")}</dt>
+            <dd className="break-all">{paths?.base ?? t("settings.thisBrowser")}</dd>
+            <dt className="font-bold">{t("settings.version")}</dt>
+            <dd>Photudy v0.1.0</dd>
+          </dl>
+        </details>
+      </div>
+    </div>
+  );
+}

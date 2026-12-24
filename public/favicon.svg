@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b5fc2"/>
+      <stop offset="0.55" stop-color="#2a9df0"/>
+      <stop offset="1" stop-color="#a8ecff"/>
+    </linearGradient>
+    <radialGradient id="meadow" cx="0.5" cy="1" r="0.6">
+      <stop offset="0" stop-color="#8ee84e"/>
+      <stop offset="0.6" stop-color="#4fd9a0" stop-opacity="0.6"/>
+      <stop offset="1" stop-color="#4fd9a0" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0.08"/>
+    </linearGradient>
+    <radialGradient id="blue" cx="0.4" cy="0.25" r="0.85">
+      <stop offset="0" stop-color="#cbe7fa"/>
+      <stop offset="0.55" stop-color="#95c6e8"/>
+      <stop offset="1" stop-color="#6c9fc8"/>
+    </radialGradient>
+    <radialGradient id="cream" cx="0.45" cy="0.4" r="0.7">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.65" stop-color="#f8f5ee"/>
+      <stop offset="1" stop-color="#e2dccd"/>
+    </radialGradient>
+    <radialGradient id="gold" cx="0.45" cy="0.3" r="0.8">
+      <stop offset="0" stop-color="#f8d476"/>
+      <stop offset="0.6" stop-color="#eab645"/>
+      <stop offset="1" stop-color="#c98e2a"/>
+    </radialGradient>
+    <clipPath id="tile"><rect x="32" y="32" width="960" height="960" rx="216"/></clipPath>
+  </defs>
+
+  <!-- Aero cam kare -->
+  <g clip-path="url(#tile)">
+    <rect width="1024" height="1024" fill="url(#sky)"/>
+    <rect width="1024" height="1024" fill="url(#meadow)"/>
+    <path fill="url(#gloss)" d="M32 32H992V330C800 420 620 455 440 450C280 446 140 420 32 380Z"/>
+  </g>
+  <rect x="38" y="38" width="948" height="948" rx="210" fill="none" stroke="#fff" stroke-opacity="0.7" stroke-width="12"/>
+  <ellipse cx="512" cy="916" rx="290" ry="30" fill="#06386b" opacity="0.25"/>
+
+  <!-- Dr. Pengino Po Photon (koordinatlar: DrPhotonAvatar.tsx) -->
+  <g transform="translate(53 46) scale(2.55)">
+    <!-- çıkartma kenarı: küçük boyutta siluet net kalsın -->
+    <g fill="#fff" stroke="#fff" stroke-width="10" stroke-linejoin="round">
+      <path d="M98 165C76 170 46 198 39 222C35 237 48 240 66 231C80 236 92 220 100 195Z"/>
+      <path d="M262 165C286 174 318 208 322 234C324 250 307 250 291 238C276 240 266 222 260 195Z"/>
+      <path d="M181 41C136 41 112 82 118 130C94 154 67 198 68 250C70 301 116 319 181 319C250 319 292 299 292 249C292 196 266 153 243 130C250 80 227 41 181 41Z"/>
+      <ellipse cx="135" cy="317" rx="32" ry="15" transform="rotate(-6 135 317)"/>
+      <ellipse cx="233" cy="321" rx="35" ry="16" transform="rotate(5 233 321)"/>
+    </g>
+    <path fill="url(#blue)" d="M98 165C76 170 46 198 39 222C35 237 48 240 66 231C80 236 92 220 100 195Z"/>
+    <path fill="url(#blue)" d="M262 165C286 174 318 208 322 234C324 250 307 250 291 238C276 240 266 222 260 195Z"/>
+    <path fill="#eeebe2" opacity="0.8" d="M46 232C58 232 72 222 84 205C86 222 76 236 62 236Z"/>
+    <path fill="#eeebe2" opacity="0.8" d="M315 244C300 242 288 228 276 208C272 228 288 244 303 246Z"/>
+    <path fill="url(#blue)" d="M181 41C136 41 112 82 118 130C94 154 67 198 68 250C70 301 116 319 181 319C250 319 292 299 292 249C292 196 266 153 243 130C250 80 227 41 181 41Z"/>
+    <path fill="url(#cream)" d="M181 89C173 73 163 63 148 63C128 64 117 84 119 108C120 122 122 130 119 138C96 162 74 204 76 251C79 299 120 314 181 314C246 314 285 295 284 249C283 201 264 164 241 137C239 128 243 118 242 107C241 80 229 62 212 63C198 64 187 74 181 89Z"/>
+    <path fill="none" stroke="#d3cec0" stroke-width="2.5" stroke-linecap="round" d="M122 137C142 150 164 154 181 154C200 154 220 149 239 136"/>
+    <path fill="none" stroke="#e4e0d5" stroke-width="1.5" opacity="0.6" d="M181 156V240"/>
+    <g fill="none" stroke="#1f2b4a" stroke-width="7" stroke-linecap="round">
+      <path d="M134 94Q146 77 158 92"/>
+      <path d="M202 91Q214 76 226 93"/>
+    </g>
+    <g fill="#f6a69c" opacity="0.45">
+      <ellipse cx="133" cy="113" rx="12" ry="7"/>
+      <ellipse cx="229" cy="112" rx="12" ry="7"/>
+    </g>
+    <path fill="#c98e2a" d="M160 103C166 123 196 124 202 103Z"/>
+    <path fill="url(#gold)" d="M151 99C156 92 167 83 181 83C195 83 205 91 212 97C217 102 209 107 199 106C191 105 188 113 181 113C174 113 171 105 163 106C153 107 147 104 151 99Z"/>
+    <g fill="url(#gold)" stroke="#b98326" stroke-width="1.5">
+      <ellipse cx="135" cy="317" rx="32" ry="15" transform="rotate(-6 135 317)"/>
+      <ellipse cx="233" cy="321" rx="35" ry="16" transform="rotate(5 233 321)"/>
+    </g>
+  </g>
+</svg>
