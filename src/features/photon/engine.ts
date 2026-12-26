@@ -48,7 +48,8 @@ function taskLine(c: PhotonContext): Turn | null {
     const p = pick("partial", partial);
     return (lang) => {
       const t = tr(lang);
-      const note = p.progress_note ? t("engine.taskNote", { note: p.progress_note }) : t("engine.taskNoNote");
+      const quote = p.progress_note.replace(/[\s.,;:…]+$/, ""); // “bitti.”; olmasın
+      const note = quote ? t("engine.taskNote", { note: quote }) : t("engine.taskNoNote");
       return { action: t("engine.taskAction"), text: t("engine.taskPartial", { title: p.title, pct: p.progress_pct }) + note };
     };
   }
@@ -90,7 +91,7 @@ export function greeting(c: PhotonContext, name: string): Turn[] {
     action: translate(lang, "engine.waveAction"),
     text: translate(lang, "engine.intro", { hello: translate(lang, key), name: name ? `, ${name}` : "" }),
   });
-  return [intro, ...report(c).slice(0, 1)];
+  return [intro]; // Rapor "günümü yorumla" düğmesinde; burada tekrar etme.
 }
 
 /** Köşe balonu için tek satır. */

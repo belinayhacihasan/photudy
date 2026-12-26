@@ -27,6 +27,15 @@ extern "C" fn on_signal(_: libc::c_int) {
     QUIT.store(true, Ordering::SeqCst);
 }
 
+/// Çıkışta WAL'ı ana dosyaya aktar: veri yalnız `-wal` dosyasında kalmasın.
+fn checkpoint(conn: &rusqlite::Connection) {
+    match conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| r.get::<_, i64>(0)) {
+        Ok(0) => {}
+        Ok(_) => eprintln!("WAL aktarılamadı: veritabanı meşgul"),
+        Err(e) => eprintln!("WAL aktarılamadı: {e}"),
+    }
+}
+
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
@@ -144,6 +153,26 @@ pub fn run() {
                 if let Err(e) = app.state::<focus::FocusManager>().stop() {
                     eprintln!("odak modu geri alınamadı: {e}");
                 }
+                if let Some(state) = app.try_state::<commands::AppState>() {
+                    checkpoint(&state.db.lock().unwrap_or_else(|e| e.into_inner()));
+                }
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn checkpoint_empties_wal() {
+        let dir = std::env::temp_dir().join(format!("photudy-wal-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("t.db");
+        let conn = crate::db::open(&path).unwrap();
+        let wal = dir.join("t.db-wal");
+        assert!(std::fs::metadata(&wal).unwrap().len() > 0);
+        super::checkpoint(&conn);
+        assert_eq!(std::fs::metadata(&wal).unwrap().len(), 0);
+        drop(conn);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }

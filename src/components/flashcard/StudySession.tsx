@@ -1,5 +1,5 @@
 import { translateMessage } from "../../lib/errors";
-import { useI18n } from "../../lib/i18n";
+import { getLocale, useI18n } from "../../lib/i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AUTO_TTS_KEY, ipc, type Deck, type Rating, type StudyCard as Item } from "../../lib/ipc";
 import AeroButton from "../aero/AeroButton";
@@ -62,8 +62,8 @@ export default function StudySession({ deck, free, onBack, onFree }: Props) {
     (side: "front" | "back") => {
       if (!item) return;
       const { card } = item;
-      // Arka yüz genellikle çeviri: dili belirtilmemişse Türkçe (Türkçe deck'te deck dili).
-      const lang = side === "front" ? (card.front_lang ?? deck.language_code) : (card.back_lang ?? "tr-TR");
+      // Arka yüz genellikle çeviri: dili belirtilmemişse deck dili (ön yüzün) değil arayüz dili.
+      const lang = side === "front" ? (card.front_lang ?? deck.language_code) : (card.back_lang ?? getLocale());
       void speak(card[side], lang).then(setNote);
     },
     [item, deck.language_code],

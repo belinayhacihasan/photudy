@@ -13,7 +13,14 @@ export default function BiographyModal({ onClose }: { onClose: () => void }) {
   const bio = BIOGRAPHY[lang];
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (!dialog.current?.open) dialog.current?.showModal(); // Escape'i tarayıcı halleder.
+    const el = dialog.current;
+    if (!el || el.open) return;
+    // showModal alttaki Kapat'a odaklanıp oraya kaydırır: odak gövdede olsun (ok tuşları da kaydırır).
+    // React `autoFocus` özniteliği yazmadığı için elle.
+    const body = el.querySelector<HTMLElement>(".aero-body")!;
+    body.tabIndex = 0;
+    body.setAttribute("autofocus", "");
+    el.showModal(); // Escape'i tarayıcı halleder.
   }, []);
 
   return (
