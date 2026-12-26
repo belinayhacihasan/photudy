@@ -151,7 +151,7 @@ pub fn run(paths: &AppPaths) {
         let now: String = conn
             .query_row("SELECT strftime('%Y-%m-%dT%H:%M','now','localtime')", [], |r| r.get(0))
             .map_err(err)?;
-        let focused = focus::active_elsewhere(&RealSystem, &paths.base.join("focus_failsafe.json"));
+        let focused = focus::active_elsewhere(&RealSystem, &paths.failsafe());
         deliver(&conn, &now, focused, |title, body| {
             // Oturum açılışında bildirim sunucusu gecikebilir: 5 sn arayla 2 dk.
             let mut result = notify(title, body);
@@ -196,12 +196,14 @@ fn units(exe: &str) -> [(&'static str, String); 2] {
     // Tırnak/ters bölü içeren yolu systemd zaten reddeder; yalnız `%` kaçışı gerekir.
     let exe = exe.replace('%', "%%");
     let calendar: String = SLOTS.iter().map(|h| format!("OnCalendar=*-*-* {h:02}:00:00\n")).collect();
+    // `OnStartupSec`: oturum açılışında da çalışır; güç kesintisinde açık kalan odak ayarları geri alınır (`lib.rs`).
     [
         (SERVICE, format!("[Unit]\nDescription=Photudy reminder\n\n[Service]\nType=oneshot\nExecStart=\"{exe}\" {REMIND_ARG}\n")),
         (
             TIMER,
             format!(
-                "[Unit]\nDescription=Photudy reminders\n\n[Timer]\n{calendar}Persistent=true\nAccuracySec=1s\n\n\
+                "[Unit]\nDescription=Photudy reminders\n\n[Timer]\n{calendar}Persistent=true\nAccuracySec=1s\n\
+                 OnStartupSec=1s\n\n\
                  [Install]\nWantedBy=timers.target\n"
             ),
         ),

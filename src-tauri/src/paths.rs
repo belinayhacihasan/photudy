@@ -27,6 +27,10 @@ impl AppPaths {
         }
     }
 
+    pub fn failsafe(&self) -> PathBuf {
+        self.base.join("focus_failsafe.json")
+    }
+
     pub fn ensure(&self) -> io::Result<()> {
         for dir in [
             &self.base,

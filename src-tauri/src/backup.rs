@@ -5,7 +5,7 @@ use std::fs::{self, File};
 use std::io::{self, BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 
-use rusqlite::{Connection, OpenFlags};
+use rusqlite::{Connection, ErrorCode, OpenFlags};
 use serde::{Deserialize, Serialize};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
@@ -17,8 +17,13 @@ use crate::pomodoro;
 const MEDIA: [&str; 3] = ["pdfs", "school-photos", "tts-models"];
 const DB_NAME: &str = "photudy.db";
 const MANIFEST: &str = "manifest.json";
-/// Zip bombasına karşı açılmış toplam boyut sınırı.
-const MAX_UNPACKED: u64 = 8 * 1024 * 1024 * 1024;
+/// Zip bombasına karşı açılmış boyut sınırı; arşivin kendi boyutu buna eklenir (medya sıkıştırılmadan
+/// saklanır). Yalnız sabit sınır olsa 8 GB'ı aşan kitaplık yedeklenir ama geri yüklenemezdi.
+const MAX_UNPACKED: u64 = if cfg!(test) { 4 << 20 } else { 8 << 30 };
+/// Geri yüklemeden önceki medya dosyaları.
+const PREVIOUS: &str = "pre-restore-media";
+/// `PREVIOUS` içinde, medya taşınırken durur. Açılışta varsa işlem yarıda kesilmiştir.
+const PENDING: &str = "pending";
 /// `schema_migrations` dışındaki tüm tablolar.
 const COUNTED: [&str; 18] = [
     "app_settings",
@@ -66,6 +71,14 @@ pub struct Exported {
 
 fn text(e: impl std::fmt::Display) -> String {
     format!("Yedekleme hatası: {e}")
+}
+
+/// Dolu disk "yedek bozuk" diye bildirilmesin: kullanıcı sağlam yedeğini atmasın.
+fn unpack_error(e: io::Error) -> String {
+    match e.kind() {
+        io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => text(e),
+        _ => "Geçersiz yedek dosyası: dosya bozuk".into(),
+    }
 }
 
 /// İşlem bitince (hata dahil) silinen geçici dizin.
@@ -238,6 +251,7 @@ pub struct Unpacked {
 pub fn read_backup(paths: &AppPaths, source: &Path) -> Result<Unpacked, String> {
     let invalid = |why: &str| format!("Geçersiz yedek dosyası: {why}");
     let source = File::open(source).map_err(text)?;
+    let mut left = MAX_UNPACKED + source.metadata().map_err(text)?.len();
     let staging = Staging::new(&paths.base)?;
     let mut zip = ZipArchive::new(BufReader::new(source)).map_err(|_| invalid("zip okunamadı"))?;
     let manifest: Manifest = {
@@ -250,7 +264,6 @@ pub fn read_backup(paths: &AppPaths, source: &Path) -> Result<Unpacked, String> 
     for dir in MEDIA {
         fs::create_dir_all(staging.0.join(dir)).map_err(text)?;
     }
-    let mut left = MAX_UNPACKED;
     let mut has_db = false;
     for i in 0..zip.len() {
         let file = zip.by_index(i).map_err(|_| invalid("zip bozuk"))?;
@@ -264,8 +277,10 @@ pub fn read_backup(paths: &AppPaths, source: &Path) -> Result<Unpacked, String> 
         }
         has_db |= name == DB_NAME;
         let mut out = File::create_new(staging.0.join(&name)).map_err(text)?;
-        // CRC uyuşmazlığı burada hata verir.
-        let written = io::copy(&mut file.take(left + 1), &mut out).map_err(|_| invalid("dosya bozuk"))?;
+        // CRC uyuşmazlığı burada hata verir. Eski dosyalar yerinden oynamadan yenileri diske insin.
+        let written = io::copy(&mut file.take(left + 1), &mut out)
+            .and_then(|n| out.sync_all().map(|()| n))
+            .map_err(unpack_error)?;
         left = left.checked_sub(written).ok_or_else(|| invalid("çok büyük"))?;
     }
     if !has_db {
@@ -277,7 +292,10 @@ pub fn read_backup(paths: &AppPaths, source: &Path) -> Result<Unpacked, String> 
 
 /// Bütünlük + sürüm denetimi; eski sürüm yedek geçici kopyada güncellenir.
 fn check_db(path: &Path) -> Result<(), String> {
-    let invalid = |_| "Geçersiz yedek dosyası: veritabanı bozuk".to_string();
+    let invalid = |e: rusqlite::Error| match e.sqlite_error_code() {
+        Some(ErrorCode::DiskFull) => text(e),
+        _ => "Geçersiz yedek dosyası: veritabanı bozuk".into(),
+    };
     {
         let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(invalid)?;
         let check: String = conn.query_row("PRAGMA integrity_check", [], |r| r.get(0)).map_err(invalid)?;
@@ -327,6 +345,43 @@ impl Drop for Moves {
     }
 }
 
+/// Yarıda kesilmiş (güç kesintisi, SIGKILL) geri yüklemenin kenara aldığı dosyaları yerine koyar.
+/// Yedekten gelmiş dosyalar silinmez: veritabanı çoktan yazılmışsa da onun dosyaları yerinde kalır.
+pub fn recover(paths: &AppPaths) -> Result<(), String> {
+    let old = paths.base.join(PREVIOUS);
+    if !old.join(PENDING).exists() {
+        return Ok(());
+    }
+    for dir in MEDIA {
+        for name in media_files(&old, dir)? {
+            fs::rename(old.join(dir).join(&name), paths.base.join(dir).join(&name)).map_err(text)?;
+        }
+    }
+    fs::remove_file(old.join(PENDING)).map_err(text)
+}
+
+/// Etkin medyayı `pre-restore-media/` içine, yedektekini onun yerine taşır.
+fn swap_media(paths: &AppPaths, staging: &Path) -> Result<Moves, String> {
+    recover(paths)?; // önceki işlem yarım kaldıysa eski dosyaların tek kopyası orada
+    let old = paths.base.join(PREVIOUS);
+    let _ = fs::remove_dir_all(&old);
+    fs::create_dir_all(&old).map_err(text)?;
+    File::create(old.join(PENDING)).map_err(text)?;
+    let mut moves = Moves::default();
+    for dir in MEDIA {
+        fs::create_dir_all(paths.base.join(dir)).map_err(text)?;
+        fs::create_dir_all(old.join(dir)).map_err(text)?;
+        // Alt klasörler (ör. tts-models/piper) yerinde kalır.
+        for name in media_files(&paths.base, dir)? {
+            moves.rename(paths.base.join(dir).join(&name), old.join(dir).join(&name))?;
+        }
+        for name in media_files(staging, dir)? {
+            moves.rename(staging.join(dir).join(&name), paths.base.join(dir).join(&name))?;
+        }
+    }
+    Ok(moves)
+}
+
 /// Doğrulanmış yedeği etkin veritabanı ve medya klasörlerinin yerine koyar. Önceki veriler
 /// `photudy.db.pre-restore.bak` ve `pre-restore-media/` içinde kalır (bir sonraki geri yüklemeye dek).
 pub fn apply_backup(conn: &mut Connection, paths: &AppPaths, unpacked: Unpacked) -> Result<BackupSummary, String> {
@@ -338,20 +393,7 @@ pub fn apply_backup(conn: &mut Connection, paths: &AppPaths, unpacked: Unpacked)
     snapshot(conn, &fresh_bak)?;
     fs::rename(&fresh_bak, &bak).map_err(text)?;
 
-    let old = paths.base.join("pre-restore-media");
-    let _ = fs::remove_dir_all(&old);
-    let mut moves = Moves::default();
-    for dir in MEDIA {
-        fs::create_dir_all(paths.base.join(dir)).map_err(text)?;
-        fs::create_dir_all(old.join(dir)).map_err(text)?;
-        // Alt klasörler (ör. tts-models/piper) yerinde kalır.
-        for name in media_files(&paths.base, dir)? {
-            moves.rename(paths.base.join(dir).join(&name), old.join(dir).join(&name))?;
-        }
-        for name in media_files(&staging.0, dir)? {
-            moves.rename(staging.0.join(dir).join(&name), paths.base.join(dir).join(&name))?;
-        }
-    }
+    let moves = swap_media(paths, &staging.0)?;
 
     // SQLite backup API: açık bağlantıya tek işlemde yazar, dosya takası/WAL riski yok.
     let restore = |conn: &mut Connection, from: &Path| -> Result<(), String> {
@@ -364,6 +406,7 @@ pub fn apply_backup(conn: &mut Connection, paths: &AppPaths, unpacked: Unpacked)
         return Err(e);
     }
     moves.commit();
+    let _ = fs::remove_file(paths.base.join(PREVIOUS).join(PENDING));
 
     Ok(BackupSummary {
         exported_at: manifest.exported_at,
@@ -571,6 +614,48 @@ mod tests {
         assert_eq!(db::get_settings(&other).unwrap()["keep"], "1");
         assert!(dst.pdfs.join("keep.pdf").exists() && !dst.pdfs.join("a.pdf").exists());
         assert!(!dst.base.join(".backup-tmp").exists());
+    }
+
+    #[test]
+    fn size_limit_stops_bombs_but_not_big_libraries() {
+        let big = vec![0u8; 3 * MAX_UNPACKED as usize];
+        let (_a, src, conn) = app();
+        fs::write(src.pdfs.join("a.pdf"), &big).unwrap();
+        let bytes = export(&conn, &src); // olduğu gibi saklanır: arşiv de büyük
+        let (_b, dst, mut other) = app();
+        import(&mut other, &dst, &bytes).unwrap();
+        assert_eq!(fs::read(dst.pdfs.join("a.pdf")).unwrap(), big);
+        let bomb = zip_of(&[(MANIFEST, GOOD_MANIFEST), ("pdfs/b.pdf", &big)]);
+        assert!(bomb.len() < 100_000);
+        assert_eq!(import(&mut other, &dst, &bomb).unwrap_err(), "Geçersiz yedek dosyası: çok büyük");
+    }
+
+    #[test]
+    fn interrupted_restore_gives_files_back() {
+        let (_a, src, conn) = app();
+        fs::write(src.pdfs.join("yeni.pdf"), b"yeni").unwrap();
+        let bytes = export(&conn, &src);
+        let (_b, dst, mut other) = app();
+        let (eski, kenarda) = (dst.pdfs.join("eski.pdf"), dst.base.join("pre-restore-media/pdfs/eski.pdf"));
+        fs::write(&eski, b"eski").unwrap();
+        fs::write(src.base.join("y.zip"), &bytes).unwrap();
+        let unpacked = read_backup(&dst, &src.base.join("y.zip")).unwrap();
+        // Güç kesintisi: dosyalar yer değiştirdi, veritabanı henüz eski.
+        std::mem::forget(swap_media(&dst, &unpacked.staging.0).unwrap());
+        assert!(!eski.exists() && kenarda.exists());
+        recover(&dst).unwrap(); // sonraki açılış
+        assert_eq!(fs::read(&eski).unwrap(), b"eski");
+        // Biten geri yüklemede eski dosya kenarda kalır, açılışta geri karışmaz.
+        import(&mut other, &dst, &bytes).unwrap();
+        recover(&dst).unwrap();
+        assert!(!eski.exists() && kenarda.exists() && dst.pdfs.join("yeni.pdf").exists());
+    }
+
+    #[test]
+    fn full_disk_is_not_reported_as_corrupt_backup() {
+        let full = unpack_error(io::Error::from_raw_os_error(libc::ENOSPC));
+        assert!(full.starts_with("Yedekleme hatası: "), "{full}");
+        assert_eq!(unpack_error(io::ErrorKind::InvalidData.into()), "Geçersiz yedek dosyası: dosya bozuk");
     }
 
     /// `cargo test --release big_backup -- --ignored --nocapture`

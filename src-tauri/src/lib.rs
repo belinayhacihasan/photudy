@@ -43,6 +43,12 @@ fn checkpoint(conn: &rusqlite::Connection) {
     }
 }
 
+fn recover_focus(focus: &FocusManager) {
+    if let Err(e) = focus.recover() {
+        eprintln!("odak kurtarma: {e}");
+    }
+}
+
 pub fn run() {
     // Çökme bekçisi kipi: pencere/Tauri/veritabanı açılmaz.
     let mut args = std::env::args_os().skip(1);
@@ -56,7 +62,13 @@ pub fn run() {
     // Zamanlayıcının penceresiz hatırlatma kipi.
     if mode.is_some_and(|a| a == remind::REMIND_ARG) {
         match paths::default_base() {
-            Ok(base) => remind::run(&paths::AppPaths::new(base)),
+            Ok(base) => {
+                let paths = paths::AppPaths::new(base);
+                // Odak sürerken güç kesildiyse sistem proxy'si ölü porta bakar: oturum açılışında geri al.
+                // Canlı bir Photudy'nin oturumuna dokunmaz.
+                recover_focus(&focus::FocusManager::new(Arc::new(focus::RealSystem), paths.failsafe()));
+                remind::run(&paths)
+            }
             Err(e) => eprintln!("hatırlatma: {e}"),
         }
         return;
@@ -67,10 +79,11 @@ pub fn run() {
         .setup(|app| {
             let paths = paths::AppPaths::new(paths::default_base()?);
             paths.ensure()?;
-            let focus = focus::FocusManager::new(Arc::new(focus::RealSystem), paths.base.join("focus_failsafe.json"));
+            let focus = focus::FocusManager::new(Arc::new(focus::RealSystem), paths.failsafe());
             // Önceki çalışma çöktüyse DND/proxy/duraklatılan süreçleri geri al.
-            if let Err(e) = focus.recover() {
-                eprintln!("odak kurtarma: {e}");
+            recover_focus(&focus);
+            if let Err(e) = backup::recover(&paths) {
+                eprintln!("yarım geri yükleme: {e}");
             }
             app.manage(focus);
             let handle = app.handle().clone();

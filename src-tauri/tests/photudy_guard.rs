@@ -20,15 +20,16 @@ const DUMMY: &str = "zz-odak-deneme";
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     match args.first().map(String::as_str) {
-        Some("--focus-guard") => photudy_lib::run(), // `main.rs` ile aynı yol
+        Some("--focus-guard" | "--remind") => photudy_lib::run(), // `main.rs` ile aynı yol
         Some("owner") => owner(Path::new(&args[1])),
         _ => {
             let real = (read(None, "gsettings", &["list-recursively", GS]), kde(None, "ProxyType"));
             sigkill_restores_everything();
             clean_stop_leaves_no_process();
             live_second_photudy_is_untouched();
+            power_loss_is_undone_at_next_login();
             assert_eq!(real, (read(None, "gsettings", &["list-recursively", GS]), kde(None, "ProxyType")));
-            println!("çökme bekçisi: 3 senaryo tamam");
+            println!("çökme bekçisi: 4 senaryo tamam");
         }
     }
 }
@@ -246,4 +247,24 @@ fn live_second_photudy_is_untouched() {
     wait_for("bekçi çıkışı", Duration::from_secs(15), || sandbox.guards().is_empty());
     assert_eq!(fs::read(&sandbox.failsafe).unwrap(), taken);
     assert_eq!(sandbox.settings(), during);
+}
+
+/// Güç kesintisi: bekçi de ölür. Oturum açılışındaki `--remind` ayarları geri alır, canlı oturuma dokunmaz.
+fn power_loss_is_undone_at_next_login() {
+    let sandbox = Sandbox::new();
+    let before = sandbox.settings();
+    let remind = || {
+        let mut cmd = sandbox.command(env::current_exe().unwrap());
+        assert!(cmd.arg("--remind").env("PHOTUDY_DATA_DIR", sandbox.dir.path()).status().unwrap().success());
+    };
+    let owner = sandbox.start_owner();
+    let during = sandbox.settings();
+    remind();
+    assert!(sandbox.failsafe.exists() && sandbox.settings() == during);
+    kill(sandbox.guards()[0].0, libc::SIGKILL);
+    drop(owner);
+    assert_eq!(sandbox.settings(), during);
+    remind();
+    assert_eq!(sandbox.settings(), before);
+    assert!(!sandbox.failsafe.exists());
 }
