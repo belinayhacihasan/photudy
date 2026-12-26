@@ -1,6 +1,6 @@
 import { getLang, translate, useI18n } from "../../lib/i18n";
 import { BookOpen, Library } from "lucide-react";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { ipc, type Book } from "../../lib/ipc";
 import { useData } from "../../lib/useData";
 import AeroButton from "../aero/AeroButton";
@@ -30,13 +30,19 @@ async function importBook({ title, subject, file }: Meta) {
   }
 }
 
-export default function BooksSection() {
+/** `onReading`: kitap açıkken okuma görünümü üst bar altındaki tüm alanı alır. */
+export default function BooksSection({ onReading }: { onReading: (on: boolean) => void }) {
   const { t, lang } = useI18n();
   const [subject, setSubject] = useState<string>();
   const [query, setQuery] = useState("");
   const [modal, setModal] = useState<Book | "new" | null>(null);
   const [reading, setReading] = useState<Book | null>(null);
   const { data: books, error, run, reload } = useData(() => ipc.listBooks(), [], [] as Book[]);
+
+  useLayoutEffect(() => {
+    onReading(!!reading);
+    return () => onReading(false);
+  }, [!!reading]);
 
   if (reading)
     return (

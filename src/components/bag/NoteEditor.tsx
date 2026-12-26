@@ -6,7 +6,7 @@ import Placeholder from "@tiptap/extension-placeholder";
 import { TableKit } from "@tiptap/extension-table";
 import { EditorContent, useEditor, type Editor, type JSONContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { NotebookPen } from "lucide-react";
+import { Highlighter, List, ListOrdered, NotebookPen, Table, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ipc, type NotebookPage } from "../../lib/ipc";
 import AeroButton from "../aero/AeroButton";
@@ -41,6 +41,9 @@ const TOOLS: [Label, Key, (e: Editor) => void, ((e: Editor) => boolean)?, number
   [{ text: "↷" }, "tool.redo", (e) => chain(e).redo().run()],
 ];
 
+/** Dar yerleşimde uzun etiketlerin yerine; araç çubuğu tek satıra sığsın. */
+const ICONS: Partial<Record<Key, LucideIcon>> = { "tool.highlight": Highlighter, "tool.bullet": List, "tool.ordered": ListOrdered, "tool.table": Table };
+
 const TABLE_TOOLS: [Key, (e: Editor) => void][] = [
   ["tool.addRow", (e) => chain(e).addRowAfter().run()],
   ["tool.addCol", (e) => chain(e).addColumnAfter().run()],
@@ -57,12 +60,20 @@ function parseDoc(json: string): JSONContent | undefined {
 const small = "px-2.5! py-1! text-xs!";
 const STATUS = { saved: "notes.saved", saving: "notes.saving", error: "notes.saveError" } as const;
 
-export default function NoteEditor({ page, onSaved }: { page: NotebookPage; onSaved: () => void }) {
+interface Props {
+  page: NotebookPage;
+  onSaved: () => void;
+  /** Kitabın yanında: pencere çerçevesi yok, sembol paleti isteğe bağlı, yazı alanı kendi içinde kayar. */
+  compact?: boolean;
+}
+
+export default function NoteEditor({ page, onSaved, compact = false }: Props) {
   const { t } = useI18n();
   const [title, setTitle] = useState(page.title);
   const [status, setStatus] = useState<keyof typeof STATUS>("saved");
   const [error, setError] = useState("");
   const [formula, setFormula] = useState<Formula | null>(null);
+  const [symbols, setSymbols] = useState(false);
   const formulaKey = useRef(0);
 
   // Editör yok edilse de son hali yazılabilsin diye ref'te tutulur.
@@ -146,11 +157,12 @@ export default function NoteEditor({ page, onSaved }: { page: NotebookPage; onSa
     editor.commands.focus();
   };
 
-  return (
-    <AeroWindow title={t("notes.editor")} icon={<NotebookPen size={15} aria-hidden />} bodyClassName="flex flex-col gap-2 p-3">
+  const button = compact ? "px-2! py-0.5! text-xs!" : small;
+  const body = (
+    <>
       <div className="flex items-center gap-2">
         <input
-          className="aero-field flex-1 text-lg! font-bold"
+          className={`aero-field flex-1 font-bold ${compact ? "py-0.5! text-sm!" : "text-lg!"}`}
           aria-label={t("notes.pageTitle")}
           value={title}
           onChange={(e) => {
@@ -170,39 +182,59 @@ export default function NoteEditor({ page, onSaved }: { page: NotebookPage; onSa
       {editor && (
         <>
           <div role="toolbar" aria-label={t("notes.formatting")} className="flex flex-wrap gap-1">
-            {TOOLS.map(([icon, key, command, active, level]) => (
-              <AeroButton
-                key={level ?? key}
-                title={t(key, { level: level ?? 0 })}
-                aria-label={t(key, { level: level ?? 0 })}
-                aria-pressed={active?.(editor)}
-                variant={active?.(editor) ? "blue" : "white"}
-                className={small}
-                onClick={() => command(editor)}
-              >
-                {typeof icon === "string" ? t(icon) : icon.text}
+            {TOOLS.map(([icon, key, command, active, level]) => {
+              const Icon = compact && ICONS[key];
+              return (
+                <AeroButton
+                  key={level ?? key}
+                  title={t(key, { level: level ?? 0 })}
+                  aria-label={t(key, { level: level ?? 0 })}
+                  aria-pressed={active?.(editor)}
+                  variant={active?.(editor) ? "blue" : "white"}
+                  className={button}
+                  onClick={() => command(editor)}
+                >
+                  {Icon ? <Icon size={14} aria-hidden /> : typeof icon === "string" ? t(icon) : icon.text}
+                </AeroButton>
+              );
+            })}
+            <AeroButton variant="green" className={button} title={t("notes.inlineFormula")} aria-label={t("notes.inlineFormula")} onClick={() => start(false)}>
+              {compact ? "$x$" : t("notes.inlineFormula")}
+            </AeroButton>
+            <AeroButton variant="green" className={button} title={t("notes.blockFormula")} aria-label={t("notes.blockFormula")} onClick={() => start(true)}>
+              {compact ? "$$x$$" : t("notes.blockFormula")}
+            </AeroButton>
+            {compact && (
+              <AeroButton variant={symbols ? "blue" : "white"} aria-pressed={symbols} className={button} title={t("notes.symbols")} aria-label={t("notes.symbols")} onClick={() => setSymbols(!symbols)}>
+                ∑
               </AeroButton>
-            ))}
-            <AeroButton variant="green" className={small} onClick={() => start(false)}>
-              {t("notes.inlineFormula")}
-            </AeroButton>
-            <AeroButton variant="green" className={small} onClick={() => start(true)}>
-              {t("notes.blockFormula")}
-            </AeroButton>
+            )}
           </div>
           {editor.isActive("table") && (
             <div role="toolbar" aria-label={t("notes.table")} className="flex flex-wrap gap-1">
               {TABLE_TOOLS.map(([text, command]) => (
-                <AeroButton key={text} variant="white" className={small} onClick={() => command(editor)}>
+                <AeroButton key={text} variant="white" className={button} onClick={() => command(editor)}>
                   {t(text)}
                 </AeroButton>
               ))}
             </div>
           )}
-          <FormulaPanel formula={formula} onStart={(seed) => start(false, seed)} onApply={apply} onCancel={() => setFormula(null)} />
-          <EditorContent editor={editor} className="note-doc aero-inset p-4" />
+          {(!compact || symbols || formula) && (
+            <div className={compact ? "max-h-3/5 shrink-0 overflow-y-auto" : undefined}>
+              <FormulaPanel formula={formula} onStart={(seed) => start(false, seed)} onApply={apply} onCancel={() => setFormula(null)} />
+            </div>
+          )}
+          <EditorContent editor={editor} className={`note-doc aero-inset ${compact ? "note-doc-fill px-3 py-1" : "p-4"}`} />
         </>
       )}
+    </>
+  );
+
+  return compact ? (
+    body
+  ) : (
+    <AeroWindow title={t("notes.editor")} icon={<NotebookPen size={15} aria-hidden />} bodyClassName="flex flex-col gap-2 p-3">
+      {body}
     </AeroWindow>
   );
 }

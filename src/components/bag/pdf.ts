@@ -1,6 +1,8 @@
 // "legacy" derleme: eski WebKitGTK sürümlerinde de çalışır.
 import { getDocument, GlobalWorkerOptions } from "pdfjs-dist/legacy/build/pdf.mjs";
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
+// Sıra önemli: bu modül, üstteki pdf.mjs'in kurduğu global `pdfjsLib`'i okur. (Seçim düzeltmeleri + TextLayer.)
+export { TextLayerBuilder } from "pdfjs-dist/legacy/web/pdf_viewer.mjs";
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 

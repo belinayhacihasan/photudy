@@ -20,10 +20,12 @@ pub struct Book {
     pub last_page: i64,
     pub bookmarks_json: String,
     pub created_at: String,
+    /// Kitabın yanında son açılan defter sayfası.
+    pub notebook_page_id: Option<i64>,
 }
 
 const COLUMNS: &str =
-    "id, title, subject, file_path, total_pages, last_page, bookmarks_json, created_at";
+    "id, title, subject, file_path, total_pages, last_page, bookmarks_json, created_at, notebook_page_id";
 
 fn from_row(r: &Row) -> rusqlite::Result<Book> {
     Ok(Book {
@@ -35,6 +37,7 @@ fn from_row(r: &Row) -> rusqlite::Result<Book> {
         last_page: r.get(5)?,
         bookmarks_json: r.get(6)?,
         created_at: r.get(7)?,
+        notebook_page_id: r.get(8)?,
     })
 }
 
@@ -218,6 +221,131 @@ pub fn delete(conn: &Connection, dir: &Path, id: i64) -> Result<(), String> {
     Ok(())
 }
 
+pub fn set_notebook_page(conn: &Connection, book_id: i64, page_id: Option<i64>) -> Result<(), String> {
+    get(conn, book_id)?;
+    if let Some(page_id) = page_id {
+        conn.query_row("SELECT 1 FROM notebook_pages WHERE id = ?1", [page_id], |_| Ok(()))
+            .optional()
+            .map_err(err)?
+            .ok_or_else(|| "Sayfa bulunamadı".to_string())?;
+    }
+    conn.execute("UPDATE books SET notebook_page_id = ?2 WHERE id = ?1", params![book_id, page_id])
+        .map(drop)
+        .map_err(err)
+}
+
+/// PDF üstündeki vurgu/not; asıl dosya değişmez.
+#[derive(Debug, Serialize)]
+pub struct BookAnnotation {
+    pub id: i64,
+    pub book_id: i64,
+    pub page: i64,
+    /// `highlight` | `note`
+    pub kind: String,
+    pub color: String,
+    /// `[[x,y,w,h], …]`, sayfaya oranlı (0–1).
+    pub rects_json: String,
+    pub text: String,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+const ANNOTATION_SELECT: &str =
+    "SELECT id, book_id, page, kind, color, rects_json, text, created_at, updated_at FROM book_annotations";
+
+fn annotation_row(r: &Row) -> rusqlite::Result<BookAnnotation> {
+    Ok(BookAnnotation {
+        id: r.get(0)?,
+        book_id: r.get(1)?,
+        page: r.get(2)?,
+        kind: r.get(3)?,
+        color: r.get(4)?,
+        rects_json: r.get(5)?,
+        text: r.get(6)?,
+        created_at: r.get(7)?,
+        updated_at: r.get(8)?,
+    })
+}
+
+fn get_annotation(conn: &Connection, id: i64) -> Result<BookAnnotation, String> {
+    conn.query_row(&format!("{ANNOTATION_SELECT} WHERE id = ?1"), [id], annotation_row)
+        .optional()
+        .map_err(err)?
+        .ok_or_else(|| "Not bulunamadı".to_string())
+}
+
+fn check_annotation(color: &str, rects_json: &str, text: &str) -> Result<(), String> {
+    if !color.strip_prefix('#').is_some_and(|h| h.len() == 6 && h.bytes().all(|b| b.is_ascii_hexdigit())) {
+        return Err("Geçersiz renk".into());
+    }
+    let valid = serde_json::from_str::<Vec<[f64; 4]>>(rects_json).is_ok_and(|rects| {
+        (1..=500).contains(&rects.len())
+            && rects.iter().all(|r| r.iter().all(|v| (0.0..=1.0).contains(v)) && r[2] > 0.0 && r[3] > 0.0)
+    });
+    if !valid {
+        return Err("Geçersiz vurgu alanı".into());
+    }
+    if text.chars().count() > 20_000 {
+        return Err("Not metni çok uzun".into());
+    }
+    Ok(())
+}
+
+pub fn list_annotations(conn: &Connection, book_id: i64) -> Result<Vec<BookAnnotation>, String> {
+    let sql = format!("{ANNOTATION_SELECT} WHERE book_id = ?1 ORDER BY page, id");
+    let mut stmt = conn.prepare(&sql).map_err(err)?;
+    let rows = stmt.query_map([book_id], annotation_row).map_err(err)?;
+    rows.collect::<rusqlite::Result<_>>().map_err(err)
+}
+
+pub fn create_annotation(
+    conn: &Connection,
+    book_id: i64,
+    page: i64,
+    kind: &str,
+    color: &str,
+    rects_json: &str,
+    text: &str,
+) -> Result<BookAnnotation, String> {
+    get(conn, book_id)?;
+    if page < 1 {
+        return Err("Geçersiz sayfa numarası".into());
+    }
+    if !matches!(kind, "highlight" | "note") {
+        return Err("Geçersiz not türü".into());
+    }
+    check_annotation(color, rects_json, text)?;
+    conn.execute(
+        "INSERT INTO book_annotations (book_id, page, kind, color, rects_json, text) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![book_id, page, kind, color, rects_json, text],
+    )
+    .map_err(err)?;
+    get_annotation(conn, conn.last_insert_rowid())
+}
+
+pub fn update_annotation(
+    conn: &Connection,
+    id: i64,
+    color: &str,
+    rects_json: &str,
+    text: &str,
+) -> Result<BookAnnotation, String> {
+    check_annotation(color, rects_json, text)?;
+    conn.execute(
+        "UPDATE book_annotations SET color = ?2, rects_json = ?3, text = ?4,
+         updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?1",
+        params![id, color, rects_json, text],
+    )
+    .map_err(err)?;
+    get_annotation(conn, id)
+}
+
+pub fn delete_annotation(conn: &Connection, id: i64) -> Result<(), String> {
+    conn.execute("DELETE FROM book_annotations WHERE id = ?1", [id])
+        .map(drop)
+        .map_err(err)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -264,6 +392,57 @@ mod tests {
         assert!(!dir.join(&book.file_path).exists());
         assert!(read(&conn, &dir, book.id).is_err());
         assert_eq!(list(&conn, None).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn annotations_crud_validation_and_cleanup() {
+        let (tmp, conn) = temp_db();
+        let dir = tmp.path().join("pdfs");
+        fs::create_dir(&dir).unwrap();
+        let book = import(&conn, &dir, "x", "", "x.pdf", PDF, 5).unwrap();
+        let rects = "[[0,0,1,1],[0.1,0.2,0.3,0.05]]";
+        let add = |page, kind, color, rects: &str, text: &str| {
+            create_annotation(&conn, book.id, page, kind, color, rects, text)
+        };
+        let late = add(3, "note", "#00AAff", rects, "مرحبا").unwrap();
+        let early = add(1, "highlight", "#ffee00", rects, "").unwrap();
+        let ids = || list_annotations(&conn, book.id).unwrap().iter().map(|a| a.id).collect::<Vec<_>>();
+        assert_eq!(ids(), [early.id, late.id]);
+
+        let many = format!("[{}]", ["[0,0,1,1]"; 501].join(","));
+        for bad in ["[]", "{}", "[[0,0,1]]", "[[0,0,0,1]]", "[[0,0,1,0]]", "[[-0.1,0,1,1]]", "[[0,0,1.1,1]]", "[[1e999,0,1,1]]", &many] {
+            assert!(add(1, "highlight", "#ffee00", bad, "").is_err(), "{bad}");
+        }
+        for color in ["ffee00", "#ffee0", "#ffee000", "#gggggg", "red"] {
+            assert!(add(1, "highlight", color, rects, "").is_err(), "{color}");
+        }
+        assert!(add(0, "note", "#ffee00", rects, "").is_err());
+        assert!(add(1, "draw", "#ffee00", rects, "").is_err());
+        assert!(add(1, "note", "#ffee00", rects, &"ş".repeat(20_001)).is_err());
+        assert!(create_annotation(&conn, 99, 1, "note", "#ffee00", rects, "").is_err());
+
+        let edited = update_annotation(&conn, late.id, "#112233", "[[0,0,0.5,0.5]]", &"ş".repeat(20_000)).unwrap();
+        assert_eq!((edited.color.as_str(), edited.page, edited.text.chars().count()), ("#112233", 3, 20_000));
+        assert!(update_annotation(&conn, late.id, "#112233", "[]", "").is_err());
+        assert!(update_annotation(&conn, 99, "#112233", rects, "").is_err());
+        delete_annotation(&conn, early.id).unwrap();
+        assert_eq!(ids(), [late.id]);
+
+        conn.execute_batch(
+            "INSERT INTO notebooks (id, title) VALUES (1, 'd');
+             INSERT INTO notebook_pages (id, notebook_id, title) VALUES (5, 1, 's');",
+        )
+        .unwrap();
+        assert!(set_notebook_page(&conn, book.id, Some(99)).is_err());
+        assert!(set_notebook_page(&conn, 99, None).is_err());
+        set_notebook_page(&conn, book.id, Some(5)).unwrap();
+        assert_eq!(get(&conn, book.id).unwrap().notebook_page_id, Some(5));
+        // Defter silinince sayfası da gider, kitap bağı boşalır.
+        conn.execute("DELETE FROM notebooks WHERE id = 1", []).unwrap();
+        assert_eq!(get(&conn, book.id).unwrap().notebook_page_id, None);
+
+        delete(&conn, &dir, book.id).unwrap();
+        assert!(ids().is_empty());
     }
 
     #[test]

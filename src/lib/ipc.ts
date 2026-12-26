@@ -87,6 +87,21 @@ export interface Book {
   last_page: number;
   bookmarks_json: string;
   created_at: string;
+  /** Kitabın yanında son açılan defter sayfası. */
+  notebook_page_id: number | null;
+}
+
+/** PDF üstündeki vurgu/not; asıl dosya değişmez. `rects_json` biçimi: annotations.ts `Rect`. */
+export interface BookAnnotation {
+  id: number;
+  book_id: number;
+  page: number;
+  kind: "highlight" | "note";
+  color: string;
+  rects_json: string;
+  text: string;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface Notebook {
@@ -333,6 +348,7 @@ interface Store {
   calendar: CalendarEvent[];
   tasks: TaskRow[];
   books: Book[];
+  annotations: BookAnnotation[];
   notebooks: Omit<Notebook, "page_count">[];
   pages: NotebookPage[];
   decks: Omit<Deck, "total_cards" | "due_cards" | "new_cards">[];
@@ -351,7 +367,7 @@ interface Store {
 }
 
 const STORE_KEY = "photudy_mock";
-const emptyStore = (): Store => ({ settings: {}, events: [], calendar: [], tasks: [], books: [], notebooks: [], pages: [], decks: [], cards: [], reviews: [], pomodoro: [], rules: [], moods: [], photonMessages: [], profile: { university_name: "", department: "", student_name: "" }, links: [], photos: [], nextId: 1, seeded: false });
+const emptyStore = (): Store => ({ settings: {}, events: [], calendar: [], tasks: [], books: [], annotations: [], notebooks: [], pages: [], decks: [], cards: [], reviews: [], pomodoro: [], rules: [], moods: [], photonMessages: [], profile: { university_name: "", department: "", student_name: "" }, links: [], photos: [], nextId: 1, seeded: false });
 let memory = emptyStore();
 
 function read(): Store {
@@ -509,6 +525,20 @@ function addCoalesced(s: Store, type: string, id: number, payload: unknown) {
 
 const blankToNull = (v: string) => v.trim() || null;
 
+/** Rust `check_annotation` kopyası. */
+function checkAnnotation(color: string, rectsJson: string, text: string) {
+  if (!/^#[0-9a-f]{6}$/i.test(color)) throw new Error("Geçersiz renk");
+  const rects: unknown = JSON.parse(rectsJson);
+  const valid = (r: unknown) => Array.isArray(r) && r.length === 4 && r.every((v) => v >= 0 && v <= 1) && r[2] > 0 && r[3] > 0;
+  if (!Array.isArray(rects) || rects.length < 1 || rects.length > 500 || !rects.every(valid)) throw new Error("Geçersiz vurgu alanı");
+  if ([...text].length > 20_000) throw new Error("Not metni çok uzun");
+}
+
+/** Silinen defter sayfasına bağlı kitapların bağı boşalır (ON DELETE SET NULL kopyası). */
+function unlinkPages(s: Store) {
+  for (const b of s.books) if (!s.pages.some((p) => p.id === b.notebook_page_id)) b.notebook_page_id = null;
+}
+
 const withCount = (s: Store, n: Omit<Notebook, "page_count">): Notebook => ({
   ...n,
   page_count: s.pages.filter((p) => p.notebook_id === n.id).length,
@@ -549,6 +579,7 @@ async function mockImportPdf(title: string, subject: string, filename: string, b
       last_page: 1,
       bookmarks_json: "[]",
       created_at: now(),
+      notebook_page_id: null,
     };
     s.books.push(row);
     return row;
@@ -1339,9 +1370,46 @@ export const ipc = {
     if (isDesktop) return invoke<void>("delete_book", { id });
     write((s) => {
       s.books = s.books.filter((b) => b.id !== id);
+      s.annotations = s.annotations.filter((a) => a.book_id !== id);
     });
     await pdfStore("readwrite", (st) => st.delete(id));
   },
+  setBookNotebookPage: (bookId: number, pageId: number | null) =>
+    call<void>("set_book_notebook_page", { bookId, pageId }, () =>
+      write((s) => {
+        if (pageId !== null && !s.pages.some((p) => p.id === pageId)) throw new Error("Sayfa bulunamadı");
+        find(s.books, bookId).notebook_page_id = pageId;
+      }),
+    ),
+  listBookAnnotations: (bookId: number) =>
+    call<BookAnnotation[]>("list_book_annotations", { bookId }, () =>
+      read()
+        .annotations.filter((a) => a.book_id === bookId)
+        .sort((a, b) => a.page - b.page || a.id - b.id),
+    ),
+  createBookAnnotation: (a: { bookId: number; page: number; kind: BookAnnotation["kind"]; color: string; rectsJson: string; text: string }) =>
+    call<BookAnnotation>("create_book_annotation", a, () =>
+      write((s) => {
+        find(s.books, a.bookId);
+        checkAnnotation(a.color, a.rectsJson, a.text);
+        const row: BookAnnotation = { id: s.nextId++, book_id: a.bookId, page: a.page, kind: a.kind, color: a.color, rects_json: a.rectsJson, text: a.text, created_at: now(), updated_at: now() };
+        s.annotations.push(row);
+        return row;
+      }),
+    ),
+  updateBookAnnotation: (a: { id: number; color: string; rectsJson: string; text: string }) =>
+    call<BookAnnotation>("update_book_annotation", a, () =>
+      write((s) => {
+        checkAnnotation(a.color, a.rectsJson, a.text);
+        return Object.assign(find(s.annotations, a.id), { color: a.color, rects_json: a.rectsJson, text: a.text, updated_at: now() });
+      }),
+    ),
+  deleteBookAnnotation: (id: number) =>
+    call<void>("delete_book_annotation", { id }, () =>
+      write((s) => {
+        s.annotations = s.annotations.filter((a) => a.id !== id);
+      }),
+    ),
 
   listNotebooks: () =>
     call<Notebook[]>("list_notebooks", {}, () => {
@@ -1380,6 +1448,7 @@ export const ipc = {
       write((s) => {
         s.notebooks = s.notebooks.filter((n) => n.id !== id);
         s.pages = s.pages.filter((p) => p.notebook_id !== id);
+        unlinkPages(s);
       }),
     ),
   listNotebookPages: (notebookId: number) =>
@@ -1424,6 +1493,7 @@ export const ipc = {
     call<void>("delete_notebook_page", { id }, () =>
       write((s) => {
         s.pages = s.pages.filter((p) => p.id !== id);
+        unlinkPages(s);
       }),
     ),
 };

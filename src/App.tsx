@@ -22,6 +22,8 @@ export default function App() {
   const { theme, choose } = useTheme();
   // Ayar okunana kadar gösterme: kapatan kullanıcıda bir an belirmesin.
   const [bubble, setBubble] = useState(false);
+  /** Kitap açık: içerik üst bar altındaki tüm alanı alır, köşe balonu sayfayı kapatmaz. */
+  const [reading, setReading] = useState(false);
 
   useEffect(() => {
     ipc.getSettings().then(
@@ -34,18 +36,18 @@ export default function App() {
     setBubble(on);
     ipc.setSetting("photon_bubble", on ? "1" : "0").catch((e) => console.error(e));
   };
-  const showBubble = bubble && active !== "photon";
+  const showBubble = bubble && active !== "photon" && !reading;
 
   return (
     <div className="flex h-screen flex-col overflow-hidden">
       <Backdrop />
       <TopBar active={active} onSelect={setActive} theme={theme} onToggleTheme={() => choose(theme === "dark" ? "light" : "dark")} />
-      <main className={`relative z-10 min-h-0 flex-1 overflow-y-auto p-5 ${showBubble ? "pb-28" : ""}`}>
+      <main className={`relative z-10 min-h-0 flex-1 ${reading ? "overflow-hidden p-1.5" : `overflow-y-auto p-5 ${showBubble ? "pb-28" : ""}`}`}>
         {active === "calendar" ? (
           <PlannerView />
         ) : active === "bag" ? (
           <Suspense fallback={<p className="text-center text-sm font-bold text-white">{t("common.loading")}</p>}>
-            <BagView />
+            <BagView reading={reading} onReading={setReading} />
           </Suspense>
         ) : active === "flashcard" ? (
           <FlashcardView />

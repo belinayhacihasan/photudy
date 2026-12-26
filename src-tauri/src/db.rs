@@ -197,6 +197,20 @@ SELECT day, title, priority,
            + ROW_NUMBER() OVER (PARTITION BY day ORDER BY id),
        id
 FROM days WHERE day >= date('now','localtime');
+"#, r#"
+CREATE TABLE book_annotations (
+    id INTEGER PRIMARY KEY,
+    book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    page INTEGER NOT NULL CHECK (page >= 1),
+    kind TEXT NOT NULL CHECK (kind IN ('highlight','note')),
+    color TEXT NOT NULL,
+    rects_json TEXT NOT NULL,
+    text TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX idx_book_annotations_page ON book_annotations(book_id, page);
+ALTER TABLE books ADD COLUMN notebook_page_id INTEGER REFERENCES notebook_pages(id) ON DELETE SET NULL;
 "#];
 
 #[derive(Debug, Serialize)]
@@ -343,8 +357,9 @@ pub fn list_recent_study_events(conn: &Connection, limit: u32) -> Result<Vec<Stu
 pub(crate) mod tests {
     use super::*;
 
-    const TABLES: [&str; 18] = [
+    const TABLES: [&str; 19] = [
         "app_settings",
+        "book_annotations",
         "books",
         "calendar_events",
         "daily_tasks",
@@ -389,7 +404,7 @@ pub(crate) mod tests {
             .unwrap();
         assert_eq!(names, TABLES);
         let health = health(&conn).unwrap();
-        assert_eq!(health.table_count, 18);
+        assert_eq!(health.table_count, 19);
         assert_eq!(health.schema_version, MIGRATIONS.len() as i64);
         assert_eq!(get_settings(&conn).unwrap()["keep"], "1");
     }
@@ -410,9 +425,14 @@ pub(crate) mod tests {
         .unwrap();
         drop(old);
         let conn = open(&path).unwrap();
-        assert_eq!(health(&conn).unwrap().schema_version, 3);
+        assert_eq!(health(&conn).unwrap().schema_version, 4);
         let page: i64 = conn.query_row("SELECT last_page FROM books WHERE title = 'Fizik'", [], |r| r.get(0)).unwrap();
         assert_eq!(page, 42);
+        conn.execute_batch(
+            "INSERT INTO book_annotations (book_id, page, kind, color, rects_json) VALUES (1, 1, 'note', '#ffee00', '[[0,0,1,1]]');
+             UPDATE books SET notebook_page_id = NULL;",
+        )
+        .unwrap();
         assert_eq!(get_settings(&conn).unwrap()["theme"], "dark");
         conn.execute("INSERT INTO photon_messages (me, kind) VALUES (1, 'x')", []).unwrap();
     }

@@ -8,7 +8,7 @@ use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, FilePath};
 
 use crate::backup::{self, BackupSummary, Exported};
-use crate::books::{self, Book};
+use crate::books::{self, Book, BookAnnotation};
 use crate::calendar::{self, CalendarEvent, EventInput};
 use crate::db::{self, err, Health, StudyEvent};
 use crate::flashcards::{self, Card, CardText, Deck, StudyCard};
@@ -234,6 +234,31 @@ pub fn update_book_bookmarks(state: State<'_, AppState>, id: i64, bookmarks_json
 #[tauri::command]
 pub fn delete_book(state: State<'_, AppState>, id: i64) -> Result<(), String> {
     books::delete(&*state.conn()?, &state.paths.pdfs, id)
+}
+
+#[tauri::command]
+pub fn set_book_notebook_page(state: State<'_, AppState>, book_id: i64, page_id: Option<i64>) -> Result<(), String> {
+    books::set_notebook_page(&*state.conn()?, book_id, page_id)
+}
+
+#[tauri::command]
+pub fn list_book_annotations(state: State<'_, AppState>, book_id: i64) -> Result<Vec<BookAnnotation>, String> {
+    books::list_annotations(&*state.conn()?, book_id)
+}
+
+#[tauri::command]
+pub fn create_book_annotation(state: State<'_, AppState>, book_id: i64, page: i64, kind: String, color: String, rects_json: String, text: String) -> Result<BookAnnotation, String> {
+    books::create_annotation(&*state.conn()?, book_id, page, &kind, &color, &rects_json, &text)
+}
+
+#[tauri::command]
+pub fn update_book_annotation(state: State<'_, AppState>, id: i64, color: String, rects_json: String, text: String) -> Result<BookAnnotation, String> {
+    books::update_annotation(&*state.conn()?, id, &color, &rects_json, &text)
+}
+
+#[tauri::command]
+pub fn delete_book_annotation(state: State<'_, AppState>, id: i64) -> Result<(), String> {
+    books::delete_annotation(&*state.conn()?, id)
 }
 
 #[tauri::command]

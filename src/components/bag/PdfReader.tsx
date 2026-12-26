@@ -1,13 +1,14 @@
 import { translateMessage } from "../../lib/errors";
-import { getLang, translate, useI18n } from "../../lib/i18n";
-import { BookOpen, Bookmark } from "lucide-react";
+import { useI18n } from "../../lib/i18n";
+import { ArrowLeft, Bookmark, ChevronLeft, ChevronRight, Highlighter, PanelLeft, Search, SquareDashedMousePointer, StickyNote, ZoomIn, ZoomOut } from "lucide-react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ipc, type Book } from "../../lib/ipc";
 import AeroButton from "../aero/AeroButton";
-import AeroProgressBar from "../aero/AeroProgressBar";
-import AeroWindow from "../aero/AeroWindow";
+import { clamp, useAnnotations } from "./annotations";
+import NotePane from "./NotePane";
 import { openPdf } from "./pdf";
+import PdfPage, { COLORS, type Tool } from "./PdfPage";
 
 interface Mark {
   page: number;
@@ -15,7 +16,11 @@ interface Mark {
 }
 
 const small = "px-3! py-1! text-xs!";
+const iconButton = "shrink-0 px-2! py-1! text-xs! @max-[480px]:px-1!";
 const fold = (v: string) => v.replace(/[İIı]/g, "i").toLowerCase();
+/** Ok tuşu ve harfler bunların içinde yazıya aittir; sayfa çevirmez, not açmaz. */
+const TYPING = "input, textarea, select, math-field, dialog, [contenteditable=true], [role=separator]";
+const ZOOM = { step: 25, min: 25, max: 300 };
 
 function parseMarks(json: string): Mark[] {
   try {
@@ -26,27 +31,37 @@ function parseMarks(json: string): Mark[] {
   }
 }
 
+/** Okuma görünümü: solda kitap, sağda defter. */
 export default function PdfReader({ book, onClose }: { book: Book; onClose: () => void }) {
   const { t } = useI18n();
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [page, setPage] = useState(book.last_page);
   const [pageInput, setPageInput] = useState(String(book.last_page));
-  const [zoom, setZoom] = useState(100);
+  const [zoom, setZoom] = useState<number | null>(null);
+  const [zoomPct, setZoomPct] = useState(100);
   const [error, setError] = useState("");
-  const [marks, setMarks] = useState(() => parseMarks(book.bookmarks_json));
+  const [bookmarks, setBookmarks] = useState(() => parseMarks(book.bookmarks_json));
   const [markLabel, setMarkLabel] = useState("");
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState<{ hits: { page: number; count: number }[]; scanned: number } | null>(null);
-  const holder = useRef<HTMLDivElement>(null);
+  const [panel, setPanel] = useState(false);
+  const [tool, setTool] = useState<Tool>("text");
+  const [active, setActive] = useState<number | null>(null);
+  const [color, setColor] = useState(COLORS[0][0]);
+  const [split, setSplit] = useState(50);
+  const layout = useRef<HTMLDivElement>(null);
   const searchRun = useRef(0);
   /** Henüz yazılmamış son sayfa. */
   const unsaved = useRef<number | null>(null);
   const total = doc?.numPages ?? book.total_pages ?? 1;
 
   const fail = (e: unknown) => setError(String(e));
+  const marks = useAnnotations(book.id, fail);
 
   const go = (n: number) => {
-    if (doc && Number.isFinite(n)) setPage(Math.min(doc.numPages, Math.max(1, Math.trunc(n))));
+    if (!doc || !Number.isFinite(n)) return;
+    setPage(clamp(Math.trunc(n), 1, doc.numPages));
+    setActive(null);
   };
 
   const flush = () => {
@@ -79,37 +94,17 @@ export default function PdfReader({ book, onClose }: { book: Book; onClose: () =
     };
   }, [book.id]);
 
-  // Sayfa çizimi: her seferinde yeni canvas, eski çizim iptal edilir.
+  // Son renk ve bölme oranı kitaplar arasında ortaktır.
   useEffect(() => {
-    if (!doc) return;
-    let stale = false;
-    let render: { cancel: () => void } | undefined;
-    (async () => {
-      const pdfPage = await doc.getPage(page);
-      if (stale) return;
-      const viewport = pdfPage.getViewport({ scale: (zoom / 100) * (96 / 72) });
-      const ratio = window.devicePixelRatio || 1;
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.floor(viewport.width * ratio);
-      canvas.height = Math.floor(viewport.height * ratio);
-      canvas.style.width = `${viewport.width}px`;
-      canvas.style.height = `${viewport.height}px`;
-      canvas.className = "mx-auto bg-white shadow-lg";
-      canvas.setAttribute("aria-label", translate(getLang(), "reader.page", { page }));
-      const task = pdfPage.render({ canvas, viewport, transform: [ratio, 0, 0, ratio, 0, 0] });
-      render = task;
-      await task.promise;
-      if (!stale) holder.current?.replaceChildren(canvas);
-    })().catch((e) => !stale && fail(e));
-    return () => {
-      stale = true;
-      render?.cancel();
-    };
-  }, [doc, page, zoom]);
+    ipc.getSettings().then((s) => {
+      if (/^#[0-9a-f]{6}$/i.test(s.highlight_color ?? "")) setColor(s.highlight_color);
+      const saved = Number(s.reader_split);
+      if (saved >= 30 && saved <= 70) setSplit(saved);
+    }, fail);
+  }, []);
 
   useEffect(() => {
     setPageInput(String(page));
-    holder.current?.parentElement?.scrollTo(0, 0);
     if (!doc) return;
     unsaved.current = page;
     const timer = setTimeout(flush, 500);
@@ -119,15 +114,32 @@ export default function PdfReader({ book, onClose }: { book: Book; onClose: () =
   // Sekme/görünüm değişirken bekleyen sayfa kaybolmasın.
   useEffect(() => flush, []);
 
+  useEffect(() => marks.prune(active), [active]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement) return;
+      if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || (e.target instanceof Element && e.target.closest(TYPING))) return;
       if (e.key === "ArrowRight") go(page + 1);
       if (e.key === "ArrowLeft") go(page - 1);
+      if (e.key === "n" || e.key === "N") setTool("note");
+      if (e.key === "Escape") {
+        setTool("text");
+        setActive(null);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
+
+  const chooseColor = (next: string) => {
+    setColor(next);
+    ipc.setSetting("highlight_color", next).catch(fail);
+  };
+
+  const saveSplit = (value = split) => {
+    setSplit(value);
+    ipc.setSetting("reader_split", String(Math.round(value))).catch(fail);
+  };
 
   const runSearch = async (e: FormEvent) => {
     e.preventDefault();
@@ -149,116 +161,231 @@ export default function PdfReader({ book, onClose }: { book: Book; onClose: () =
     }
   };
 
-  const saveMarks = (next: Mark[]) => {
-    setMarks(next);
+  const saveBookmarks = (next: Mark[]) => {
+    setBookmarks(next);
     ipc.updateBookBookmarks(book.id, JSON.stringify(next)).catch(fail);
   };
 
-  const addMark = (e: FormEvent) => {
+  const addBookmark = (e: FormEvent) => {
     e.preventDefault();
     const mark = { page, label: markLabel.trim() || t("reader.page", { page }) };
-    saveMarks([...marks, mark].sort((a, b) => a.page - b.page));
+    saveBookmarks([...bookmarks, mark].sort((a, b) => a.page - b.page));
     setMarkLabel("");
   };
 
-  return (
-    <AeroWindow title={book.title} icon={<BookOpen size={15} aria-hidden />} bodyClassName="flex flex-col gap-2 p-3">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <AeroButton variant="white" className={small} onClick={onClose}>
-          {t("reader.library")}
-        </AeroButton>
-        <AeroButton variant="blue" className={small} aria-label={t("reader.prevPage")} disabled={!doc || page <= 1} onClick={() => go(page - 1)}>
-          ‹
-        </AeroButton>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            go(Number(pageInput));
-          }}
-          className="flex items-center gap-1 text-sm font-bold"
-        >
-          <input
-            className="aero-field w-16 text-center"
-            inputMode="numeric"
-            aria-label={t("reader.pageNumber")}
-            value={pageInput}
-            onChange={(e) => setPageInput(e.target.value)}
-            onBlur={() => (Number(pageInput) ? go(Number(pageInput)) : setPageInput(String(page)))}
-          />
-          / {total}
-        </form>
-        <AeroButton variant="blue" className={small} aria-label={t("reader.nextPage")} disabled={!doc || page >= total} onClick={() => go(page + 1)}>
-          ›
-        </AeroButton>
-        <AeroButton variant="white" className={small} aria-label={t("reader.zoomOut")} disabled={zoom <= 50} onClick={() => setZoom(zoom - 25)}>
-          −
-        </AeroButton>
-        <span className="w-12 text-center text-xs font-bold">{t("planner.pct", { pct: zoom })}</span>
-        <AeroButton variant="white" className={small} aria-label={t("reader.zoomIn")} disabled={zoom >= 200} onClick={() => setZoom(zoom + 25)}>
-          +
-        </AeroButton>
-        <form onSubmit={(e) => void runSearch(e)} className="ml-auto flex gap-1">
-          <input className="aero-field w-44" type="search" aria-label={t("reader.searchPdf")} placeholder={t("reader.searchPdfPh")} value={query} onChange={(e) => setQuery(e.target.value)} />
-          <AeroButton type="submit" variant="white" className={small} disabled={!doc}>
-            {t("reader.search")}
-          </AeroButton>
-        </form>
-      </div>
-      <AeroProgressBar label={t("reader.progress")} value={(page / total) * 100} color="blue" />
-      {error && (
-        <p role="alert" className="text-xs font-bold text-red-600">
-          {translateMessage(error)}
-        </p>
-      )}
+  const top = (key: number) => Math.min(...marks.items.find((a) => a.key === key)!.rects.map((r) => r[1]));
+  const listed = marks.items.filter((a) => a.kind === "highlight" || a.text.trim()).sort((a, b) => a.page - b.page || top(a.key) - top(b.key));
+  const toggle = (on: boolean) => ({ variant: on ? ("blue" as const) : ("white" as const), "aria-pressed": on });
 
-      <div className="grid gap-2 min-[900px]:grid-cols-[minmax(0,1fr)_230px]">
-        <div className="aero-inset h-[calc(100vh-290px)] min-h-80 overflow-auto p-3">
-          {!doc && !error && <p className="text-center text-sm">{t("reader.loading")}</p>}
-          <div ref={holder} />
+  const heading = "mb-1 flex items-center gap-1 text-xs font-bold text-(--accent)";
+
+  return (
+    <div ref={layout} className="grid h-full" style={{ gridTemplateColumns: `minmax(400px, ${split}fr) 10px minmax(400px, ${100 - split}fr)`, gridTemplateRows: "minmax(0, 1fr)" }}>
+      <section aria-label={book.title} className="aero-window @container">
+        {/* Düğmeye basınca odak defterde kalsın: yazarken sayfa çevrilebilir. */}
+        <header className="aero-title reader-title" onMouseDown={(e) => !(e.target instanceof HTMLInputElement) && e.preventDefault()}>
+          <AeroButton variant="white" className={iconButton} aria-label={t("reader.library")} title={t("reader.library")} onClick={onClose}>
+            <ArrowLeft size={15} aria-hidden />
+          </AeroButton>
+          <h2 className="min-w-0 flex-1 truncate" title={book.title}>
+            {book.title}
+          </h2>
+          <AeroButton variant="blue" className={iconButton} aria-label={t("reader.prevPage")} title={t("reader.prevPage")} disabled={!doc || page <= 1} onClick={() => go(page - 1)}>
+            <ChevronLeft size={15} aria-hidden />
+          </AeroButton>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              go(Number(pageInput));
+            }}
+            className="flex shrink-0 items-center gap-1 text-xs"
+          >
+            <input
+              className="aero-field w-11 px-1! py-0.5! text-center"
+              inputMode="numeric"
+              aria-label={t("reader.pageNumber")}
+              value={pageInput}
+              onChange={(e) => setPageInput(e.target.value)}
+              onBlur={() => (Number(pageInput) ? Number(pageInput) !== page && go(Number(pageInput)) : setPageInput(String(page)))}
+            />
+            / {total}
+          </form>
+          <AeroButton variant="blue" className={iconButton} aria-label={t("reader.nextPage")} title={t("reader.nextPage")} disabled={!doc || page >= total} onClick={() => go(page + 1)}>
+            <ChevronRight size={15} aria-hidden />
+          </AeroButton>
+          <span className="w-1 shrink-0 @max-[480px]:hidden" />
+          <AeroButton
+            variant="white"
+            className={iconButton}
+            aria-label={t("reader.zoomOut")}
+            title={t("reader.zoomOut")}
+            disabled={!doc || zoomPct <= ZOOM.min}
+            onClick={() => setZoom(Math.max(ZOOM.min, Math.ceil(zoomPct / ZOOM.step - 1) * ZOOM.step))}
+          >
+            <ZoomOut size={15} aria-hidden />
+          </AeroButton>
+          <AeroButton {...toggle(zoom === null)} className={`${iconButton} w-12 px-0!`} aria-label={t("reader.fit")} title={t("reader.fit")} onClick={() => setZoom(null)}>
+            {t("planner.pct", { pct: zoomPct })}
+          </AeroButton>
+          <AeroButton
+            variant="white"
+            className={iconButton}
+            aria-label={t("reader.zoomIn")}
+            title={t("reader.zoomIn")}
+            disabled={!doc || zoomPct >= ZOOM.max}
+            onClick={() => setZoom(Math.min(ZOOM.max, Math.floor(zoomPct / ZOOM.step + 1) * ZOOM.step))}
+          >
+            <ZoomIn size={15} aria-hidden />
+          </AeroButton>
+          <span className="w-1 shrink-0 @max-[480px]:hidden" />
+          <AeroButton {...toggle(tool === "area")} className={iconButton} aria-label={t("reader.areaTool")} title={t("reader.areaTool")} disabled={!doc} onClick={() => setTool(tool === "area" ? "text" : "area")}>
+            <SquareDashedMousePointer size={15} aria-hidden />
+          </AeroButton>
+          <AeroButton {...toggle(tool === "note")} className={iconButton} aria-label={t("reader.addNote")} title={t("reader.addNote")} disabled={!doc} onClick={() => setTool(tool === "note" ? "text" : "note")}>
+            <StickyNote size={15} aria-hidden />
+          </AeroButton>
+          <AeroButton {...toggle(panel)} className={iconButton} aria-label={t("reader.panel")} title={t("reader.panel")} onClick={() => setPanel(!panel)}>
+            <PanelLeft size={15} aria-hidden />
+          </AeroButton>
+        </header>
+        <div role="progressbar" aria-label={t("reader.progress")} aria-valuenow={Math.round((page / total) * 100)} aria-valuemin={0} aria-valuemax={100} className="aero-track h-1.5! shrink-0 rounded-none! border-x-0!">
+          <div className="aero-fill fill-blue" style={{ width: `${(page / total) * 100}%` }} />
         </div>
-        <div className="flex max-h-[calc(100vh-290px)] flex-col gap-2 overflow-y-auto">
-          <section aria-label={t("reader.bookmarks")} className="aero-inset p-2">
-            <h3 className="mb-1 flex items-center gap-1 text-xs font-bold text-(--accent)">
-              <Bookmark size={13} aria-hidden /> {t("reader.bookmarks")}
-            </h3>
-            <form onSubmit={addMark} className="flex gap-1">
-              <input className="aero-field flex-1" aria-label={t("reader.bookmarkLabel")} placeholder={t("reader.bookmarkPh", { page })} value={markLabel} onChange={(e) => setMarkLabel(e.target.value)} />
-              <AeroButton type="submit" variant="green" className={small} aria-label={t("reader.addBookmark")}>
-                +
-              </AeroButton>
-            </form>
-            <ul className="mt-1 space-y-1">
-              {marks.map((mark, i) => (
-                <li key={i} className="flex items-center gap-1 text-xs">
-                  <button type="button" className="min-w-0 flex-1 truncate text-left underline" onClick={() => go(mark.page)}>
-                    {t("reader.pageShort", { page: mark.page })} · {mark.label}
-                  </button>
-                  <button type="button" className="font-bold text-red-600" aria-label={t("reader.deleteBookmark", { name: mark.label })} onClick={() => saveMarks(marks.filter((_, k) => k !== i))}>
-                    ×
-                  </button>
-                </li>
-              ))}
-              {marks.length === 0 && <li className="text-xs text-(--ink-soft)">{t("reader.noBookmarks")}</li>}
-            </ul>
-          </section>
-          {search && (
-            <section aria-label={t("reader.results")} className="aero-inset p-2">
-              <h3 className="mb-1 text-xs font-bold text-(--accent)">
-                {t("reader.matches", { n: search.hits.length })}{search.scanned < total && ` ${t("reader.scanned", { done: search.scanned, total })}`}
-              </h3>
-              <ul className="space-y-1">
-                {search.hits.map((hit) => (
-                  <li key={hit.page}>
-                    <button type="button" className={`text-xs underline ${hit.page === page ? "font-bold" : ""}`} onClick={() => go(hit.page)}>
-                      {t("reader.page", { page: hit.page })} ({hit.count})
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
+        {error && (
+          <p role="alert" className="bg-(--pane) px-2 py-1 text-xs font-bold text-red-600">
+            {translateMessage(error)}
+          </p>
+        )}
+
+        <div className="aero-body relative flex">
+          {panel && (
+            <aside aria-label={t("reader.panel")} className="reader-panel">
+              <form onSubmit={(e) => void runSearch(e)} className="flex gap-1">
+                <input className="aero-field flex-1" type="search" aria-label={t("reader.searchPdf")} placeholder={t("reader.searchPdfPh")} value={query} onChange={(e) => setQuery(e.target.value)} />
+                <AeroButton type="submit" variant="white" className={iconButton} aria-label={t("reader.search")} title={t("reader.search")} disabled={!doc}>
+                  <Search size={14} aria-hidden />
+                </AeroButton>
+              </form>
+              {search && (
+                <section aria-label={t("reader.results")} className="aero-inset p-2">
+                  <h3 className={heading}>
+                    {t("reader.matches", { n: search.hits.length })}
+                    {search.scanned < total && ` ${t("reader.scanned", { done: search.scanned, total })}`}
+                  </h3>
+                  <ul className="max-h-48 space-y-1 overflow-y-auto">
+                    {search.hits.map((hit) => (
+                      <li key={hit.page}>
+                        <button type="button" className={`text-xs underline ${hit.page === page ? "font-bold" : ""}`} onClick={() => go(hit.page)}>
+                          {t("reader.page", { page: hit.page })} ({hit.count})
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+              <section aria-label={t("reader.bookmarks")} className="aero-inset p-2">
+                <h3 className={heading}>
+                  <Bookmark size={13} aria-hidden /> {t("reader.bookmarks")}
+                </h3>
+                <form onSubmit={addBookmark} className="flex gap-1">
+                  <input className="aero-field flex-1" aria-label={t("reader.bookmarkLabel")} placeholder={t("reader.bookmarkPh", { page })} value={markLabel} onChange={(e) => setMarkLabel(e.target.value)} />
+                  <AeroButton type="submit" variant="green" className={small} aria-label={t("reader.addBookmark")}>
+                    +
+                  </AeroButton>
+                </form>
+                <ul className="mt-1 space-y-1">
+                  {bookmarks.map((mark, i) => (
+                    <li key={i} className="flex items-center gap-1 text-xs">
+                      <button type="button" className="min-w-0 flex-1 truncate text-left underline" onClick={() => go(mark.page)}>
+                        {t("reader.pageShort", { page: mark.page })} · {mark.label}
+                      </button>
+                      <button type="button" className="font-bold text-red-600" aria-label={t("reader.deleteBookmark", { name: mark.label })} onClick={() => saveBookmarks(bookmarks.filter((_, k) => k !== i))}>
+                        ×
+                      </button>
+                    </li>
+                  ))}
+                  {bookmarks.length === 0 && <li className="text-xs text-(--ink-soft)">{t("reader.noBookmarks")}</li>}
+                </ul>
+              </section>
+              <section aria-label={t("reader.marks")} className="aero-inset p-2">
+                <h3 className={heading}>
+                  <Highlighter size={13} aria-hidden /> {t("reader.marks")}
+                </h3>
+                <ul className="space-y-1">
+                  {listed.map((a) => (
+                    <li key={a.key}>
+                      <button
+                        type="button"
+                        aria-pressed={a.key === active}
+                        className="flex w-full items-start gap-1.5 rounded px-1 py-0.5 text-left text-xs hover:bg-(--stripe) aria-pressed:bg-(--stripe)"
+                        onClick={() => {
+                          go(a.page);
+                          setActive(a.key);
+                        }}
+                      >
+                        {a.kind === "note" ? <StickyNote size={13} aria-hidden className="mt-0.5 shrink-0" fill={a.color} /> : <span className="mt-0.5 h-3 w-3 shrink-0 rounded-sm border border-black/30" style={{ background: a.color }} />}
+                        <span dir="auto" className="line-clamp-2 min-w-0 break-words">
+                          <b>{t("reader.pageShort", { page: a.page })}</b> · {a.text || t("reader.areaMark")}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                  {listed.length === 0 && <li className="text-xs text-(--ink-soft)">{t("reader.noMarks")}</li>}
+                </ul>
+              </section>
+            </aside>
+          )}
+          {doc ? (
+            <PdfPage
+              doc={doc}
+              page={page}
+              zoom={zoom}
+              onZoomPct={setZoomPct}
+              tool={tool}
+              onTool={setTool}
+              marks={marks}
+              active={active}
+              onActive={setActive}
+              color={color}
+              onColor={chooseColor}
+              onError={fail}
+            />
+          ) : (
+            !error && <p className="flex-1 p-4 text-center text-sm">{t("reader.loading")}</p>
           )}
         </div>
-      </div>
-    </AeroWindow>
+      </section>
+
+      <div
+        role="separator"
+        tabIndex={0}
+        aria-orientation="vertical"
+        aria-label={t("reader.resize")}
+        title={t("reader.resize")}
+        aria-valuenow={Math.round(split)}
+        aria-valuemin={30}
+        aria-valuemax={70}
+        className="reader-split"
+        onPointerDown={(e) => {
+          e.preventDefault();
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }}
+        onPointerMove={(e) => {
+          if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+          const box = layout.current!.getBoundingClientRect();
+          setSplit(clamp(((e.clientX - box.left) / box.width) * 100, 30, 70));
+        }}
+        onPointerUp={() => saveSplit()}
+        onDoubleClick={() => saveSplit(50)}
+        onKeyDown={(e) => {
+          const next = { ArrowLeft: split - 2, ArrowRight: split + 2, Home: 30, End: 70 }[e.key];
+          if (next === undefined) return;
+          e.preventDefault();
+          saveSplit(clamp(next, 30, 70));
+        }}
+      />
+
+      <NotePane book={book} />
+    </div>
   );
 }

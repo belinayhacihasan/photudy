@@ -20,8 +20,9 @@ const MANIFEST: &str = "manifest.json";
 /// Zip bombasına karşı açılmış toplam boyut sınırı.
 const MAX_UNPACKED: u64 = 8 * 1024 * 1024 * 1024;
 /// `schema_migrations` dışındaki tüm tablolar.
-const COUNTED: [&str; 17] = [
+const COUNTED: [&str; 18] = [
     "app_settings",
+    "book_annotations",
     "books",
     "calendar_events",
     "daily_tasks",
@@ -422,7 +423,10 @@ mod tests {
         let (_a, src, conn) = app();
         conn.execute_batch(
             "INSERT INTO books (id, title, file_path) VALUES (7, 'Fizik', 'fizik.pdf');
-             INSERT INTO school_photos (id, file_path, caption) VALUES (3, 'kampus.png', 'bahar');",
+             INSERT INTO school_photos (id, file_path, caption) VALUES (3, 'kampus.png', 'bahar');
+             INSERT INTO book_annotations (book_id, page, kind, color, rects_json, text) VALUES
+               (7, 2, 'highlight', '#ffee00', '[[0.1,0.2,0.3,0.05]]', ''),
+               (7, 3, 'note', '#00aaff', '[[0.5,0.5,0.2,0.1]]', 'türev notu');",
         )
         .unwrap();
         db::set_setting(&conn, "theme", "dark").unwrap();
@@ -446,6 +450,14 @@ mod tests {
         assert_eq!(db::get_settings(&other).unwrap(), db::get_settings(&conn).unwrap());
         let title: String = other.query_row("SELECT title FROM books WHERE id = 7", [], |r| r.get(0)).unwrap();
         assert_eq!(title, "Fizik");
+        assert_eq!(summary.counts["book_annotations"], 2);
+        let notes = |c: &Connection| crate::books::list_annotations(c, 7).unwrap();
+        let got: Vec<_> = notes(&other).into_iter().map(|a| (a.page, a.kind, a.color, a.rects_json, a.text)).collect();
+        let want: Vec<_> = notes(&conn).into_iter().map(|a| (a.page, a.kind, a.color, a.rects_json, a.text)).collect();
+        assert_eq!(got, want);
+        // Geri yüklemeden sonra da yabancı anahtarlar açık.
+        let fk: i64 = other.query_row("PRAGMA foreign_keys", [], |r| r.get(0)).unwrap();
+        assert_eq!(fk, 1);
         let rules: Vec<_> = pomodoro::list_rules(&other).unwrap().into_iter().map(|r| r.value).collect();
         assert_eq!(rules, ["steam"]); // silinen hazır kurallar geri gelmez
         assert_eq!(fs::read(dst.pdfs.join("fizik.pdf")).unwrap(), b"%PDF-1.7 icerik");

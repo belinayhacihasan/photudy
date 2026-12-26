@@ -171,8 +171,98 @@ button.gel:active { transform: translateY(1px); filter: brightness(0.94); }
 .note-doc .math-node:hover { background: var(--stripe); }
 .note-doc div.math-node { display: block; overflow-x: auto; }
 .note-doc .ProseMirror-selectednode { outline: 2px solid #ffd94a; }
+.note-doc-fill { flex: 1; min-height: 0; overflow-y: auto; }
+.note-doc-fill .ProseMirror { min-height: 100%; font-size: 14.5px; line-height: 1.55; }
 math-field { width: 100%; font-size: 20px; background: var(--inset); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 4px 8px; }
 math-field::part(virtual-keyboard-toggle), math-field::part(menu-toggle) { display: none; }
+
+/* Okuma görünümü: kitap | çizgi | defter */
+/* İki başlık çubuğu aynı hizada. */
+.reader-title { gap: 4px; height: 37px; padding: 0 6px; flex: none; }
+.reader-split { position: relative; cursor: col-resize; touch-action: none; }
+.reader-split::before {
+  content: ""; position: absolute; inset: calc(50% - 26px) 2px; border-radius: 999px; border: 1px solid rgb(20 80 140 / 0.7);
+  background: linear-gradient(90deg, #fff, #bfe2fb 48%, #6fb7ee 52%, #cfe8fb); box-shadow: 0 1px 4px rgb(0 25 60 / 0.4);
+}
+.reader-split:hover::before, .reader-split:focus-visible::before { inset: 6px 2px; }
+.reader-split:focus-visible { outline: none; }
+.reader-split:focus-visible::before { outline: 2px solid #ffd94a; }
+.reader-panel {
+  display: flex; flex-direction: column; gap: 6px; flex: 0 0 236px; min-width: 0; padding: 6px; overflow-y: auto;
+  background: var(--pane); border-right: 1px solid var(--line);
+}
+/* Dar panoda sayfayı daraltmak yerine üstüne açılır. */
+@container (max-width: 600px) {
+  .reader-panel { position: absolute; inset: 0 auto 0 0; z-index: 5; width: 236px; box-shadow: 6px 0 16px rgb(0 25 60 / 0.4); backdrop-filter: blur(10px); }
+}
+
+/* PDF sayfası. isolation: vurgunun çarpma karışımı yalnız sayfa içinde kalsın. */
+.pdf-scroll { background: rgb(20 60 105 / 0.14); }
+.pdf-page {
+  position: relative; isolation: isolate; margin: 0 auto; background: #fff; box-shadow: 0 1px 8px rgb(0 25 60 / 0.45);
+  --scale-round-x: 1px; --scale-round-y: 1px;
+}
+.pdf-mark { position: absolute; border-radius: 2px; opacity: 0.55; mix-blend-mode: multiply; pointer-events: none; }
+.pdf-mark.is-active { opacity: 0.85; }
+.pdf-tool-layer { position: absolute; inset: 0; z-index: 2; cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; }
+.pdf-area { position: absolute; z-index: 2; border: 1.5px dashed #0b5aa8; background: rgb(60 158 232 / 0.18); pointer-events: none; }
+.mark-bar {
+  position: absolute; z-index: 5; display: flex; align-items: center; gap: 5px; width: max-content; padding: 5px 8px;
+  border-radius: 999px; border: 1px solid #5f9fd8; background: linear-gradient(180deg, #ffffff, #dff0fd 48%, #c2e0f7 52%, #e8f6ff);
+  box-shadow: 0 4px 14px rgb(0 25 60 / 0.45), inset 0 0 0 1px #fff; user-select: none; -webkit-user-select: none;
+}
+.swatch {
+  position: relative; width: 22px; height: 22px; flex: none; overflow: hidden; border-radius: 999px; border: 1px solid rgb(0 0 0 / 0.4);
+  box-shadow: inset 0 7px 6px -3px rgb(255 255 255 / 0.75), inset 0 -3px 5px rgb(0 0 0 / 0.12); cursor: pointer;
+}
+.swatch:hover { filter: brightness(1.08); }
+.swatch[aria-pressed="true"] { outline: 2px solid #0b5aa8; outline-offset: 1px; }
+.swatch-any { background: conic-gradient(#ff5f5f, #ffd60a, #5fd13a, #3fb8ff, #a06bff, #ff6fae, #ff5f5f); }
+.swatch-any:focus-within { outline: 2px solid #ffd94a; outline-offset: 1px; }
+.swatch-any input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.pdf-note {
+  position: absolute; z-index: 3; display: flex; flex-direction: column; min-width: 70px; min-height: 34px; overflow: hidden;
+  border: 1px solid rgb(0 0 0 / 0.35); border-radius: 4px; color: #14233a; box-shadow: 0 2px 6px rgb(0 20 50 / 0.35);
+  /* Beyaz perde: koyu renk seçilse de yazı okunur. */
+  background: linear-gradient(rgb(255 255 255 / 0.62), rgb(255 255 255 / 0.62)), var(--note);
+}
+.pdf-note.is-active { z-index: 4; box-shadow: 0 0 0 2px #0b5aa8, 0 4px 14px rgb(0 20 50 / 0.45); }
+.pdf-note-grip { flex: none; height: 11px; cursor: move; touch-action: none; background: linear-gradient(180deg, rgb(255 255 255 / 0.65), transparent), var(--note); border-bottom: 1px solid rgb(0 0 0 / 0.15); }
+.pdf-note textarea {
+  flex: 1; min-height: 0; width: 100%; padding: 2px 5px; resize: none; border: 0; outline: none; background: transparent; color: inherit;
+  font-size: max(9px, calc(var(--total-scale-factor) * 11px)); line-height: 1.3;
+}
+.pdf-note textarea::placeholder { color: #14233a; opacity: 0.55; }
+.pdf-note-size { position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; cursor: nwse-resize; touch-action: none; background: linear-gradient(135deg, transparent 50%, rgb(0 0 0 / 0.35) 50%); }
+.pdf-hint {
+  position: absolute; bottom: 10px; left: 50%; z-index: 4; width: max-content; max-width: 90%; transform: translateX(-50%); padding: 5px 14px; border-radius: 999px;
+  color: #fff; font-size: 12px; font-weight: 700; text-align: center; background: rgb(8 40 85 / 0.88); border: 1px solid #8fd2ff; pointer-events: none;
+}
+.pdf-hint.is-brief { animation: pdf-hint-out 0.5s 5s forwards; }
+@keyframes pdf-hint-out { to { opacity: 0; visibility: hidden; } }
+
+/* PDF.js metin katmanı: pdf_viewer.css'ten yalnız gerekenler (tamamı :root renk şemasını ezer, 160 KB). */
+.textLayer {
+  position: absolute; inset: 0; z-index: 1; overflow: clip; line-height: 1; letter-spacing: normal; word-spacing: normal; text-align: initial;
+  text-size-adjust: none; -webkit-text-size-adjust: none; forced-color-adjust: none; transform-origin: 0 0; outline: none;
+  --min-font-size: 1; --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+.textLayer :is(span, br) { color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0% 0%; user-select: text; -webkit-user-select: text; }
+.textLayer > :not(.markedContent), .textLayer .markedContent span:not(.markedContent) {
+  z-index: 1; --font-height: 0; --scale-x: 1; --rotate: 0deg;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+.textLayer .markedContent { display: contents; }
+.textLayer ::selection { background: rgb(0 100 255 / 0.3); color: transparent; }
+.textLayer br::selection { background: transparent; }
+.textLayer .endOfContent { display: block; position: absolute; inset: 100% 0 0; z-index: 0; cursor: default; user-select: none; -webkit-user-select: none; }
+.textLayer.selecting .endOfContent { top: 0; }
+/* Seçerken fare deftere taşarsa seçim sayfa sonuna atlamasın. */
+:root:has(.textLayer.selecting) .reader-split ~ section { user-select: none; -webkit-user-select: none; }
+.textLayer[data-main-rotation="90"] { transform: rotate(90deg) translateY(-100%); }
+.textLayer[data-main-rotation="180"] { transform: rotate(180deg) translate(-100%, -100%); }
+.textLayer[data-main-rotation="270"] { transform: rotate(270deg) translateX(-100%); }
 
 /* Fiziksel flashcard: kağıt/tahta dokular saf CSS. */
 .paper {
