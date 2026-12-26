@@ -6,6 +6,7 @@ import AeroButton from "../components/aero/AeroButton";
 import AeroWindow from "../components/aero/AeroWindow";
 import { load, saveSettings, useTimer } from "../components/pomodoro/timer";
 import { AUTO_TTS_KEY, ipc, isDesktop, type AppPaths, type Health, type ReminderStatus } from "../lib/ipc";
+import { version } from "../../package.json";
 import type { Theme } from "../lib/theme";
 
 interface Props {
@@ -257,7 +258,7 @@ export default function SettingsView({ theme, onChooseTheme, bubble, onChooseBub
             <dt className="font-bold">{t("settings.dataFolder")}</dt>
             <dd className="break-all">{paths?.base ? <bdi dir="ltr">{paths.base}</bdi> : t("settings.thisBrowser")}</dd>
             <dt className="font-bold">{t("settings.version")}</dt>
-            <dd dir="ltr" className="rtl:text-right">Photudy v0.1.0</dd>
+            <dd dir="ltr" className="rtl:text-right">Photudy v{version}</dd>
           </dl>
         </details>
       </div>
