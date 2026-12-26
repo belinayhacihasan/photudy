@@ -2,6 +2,17 @@
 Type=Application
 Name=Photudy
 Comment=Offline-first study desktop app with Dr. Pengino Po Photon
+Comment[zh_CN]=离线优先的桌面学习应用，有 Dr. Pengino Po Photon 陪伴
+Comment[hi]=Dr. Pengino Po Photon के साथ पढ़ाई का डेस्कटॉप ऐप, जो बिना इंटरनेट के चलता है
+Comment[es]=Aplicación de estudio para escritorio, pensada para usar sin conexión, con Dr. Pengino Po Photon
+Comment[ar]=تطبيق مكتبي للدراسة يعمل دون إنترنت، برفقة Dr. Pengino Po Photon
+Comment[fr]=Application d’étude pour ordinateur, pensée pour le hors ligne, avec Dr. Pengino Po Photon
+Comment[pt_BR]=Aplicativo de estudos para computador, feito para funcionar offline, com Dr. Pengino Po Photon
+Comment[ru]=Настольное приложение для учёбы, работающее без интернета, с Dr. Pengino Po Photon
+Comment[tr]=Dr. Pengino Po Photon ile internetsiz çalışmaya öncelik veren masaüstü ders uygulaması
+Comment[de]=Offline-first-Lern-App für den Desktop mit Dr. Pengino Po Photon
+Comment[ja]=Dr. Pengino Po Photon と学ぶ、オフライン優先のデスクトップ学習アプリ
+Comment[sv]=Studieapp för datorn som fungerar offline, med Dr. Pengino Po Photon
 Exec=photudy
 Icon=photudy
 Terminal=false

@@ -1,5 +1,5 @@
 import { translateMessage } from "../lib/errors";
-import { UI_LANGS, useI18n, type Key, type Params } from "../lib/i18n";
+import { UI_LANGS, useI18n, type Key, type Params, type UiLang } from "../lib/i18n";
 import { DatabaseBackup, Palette, Timer } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import AeroButton from "../components/aero/AeroButton";
@@ -119,14 +119,16 @@ export default function SettingsView({ theme, onChooseTheme, bubble, onChooseBub
             <input type="checkbox" checked={bubble} onChange={(e) => onChooseBubble(e.target.checked)} />
             {t("settings.bubble")}
           </label>
-          <div role="group" aria-label={t("settings.language")} className="flex w-full flex-wrap items-center gap-2">
-            <span className="text-sm font-bold">{t("settings.language")}</span>
-            {UI_LANGS.map(({ id, name, tag }) => (
-              <AeroButton key={id} lang={tag} variant={lang === id ? "blue" : "white"} aria-pressed={lang === id} onClick={() => setLang(id)}>
-                {name}
-              </AeroButton>
-            ))}
-          </div>
+          <label className="flex w-full flex-wrap items-center gap-2 text-sm font-bold">
+            {t("settings.language")}
+            <select className="aero-field" value={lang} onChange={(e) => setLang(e.target.value as UiLang)}>
+              {UI_LANGS.map(({ id, name, tag }) => (
+                <option key={id} value={id} lang={tag}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
         </AeroWindow>
 
         <AeroWindow title={t("settings.study")} icon={<Timer size={15} aria-hidden />} bodyClassName="space-y-3 p-4">

@@ -7,25 +7,18 @@ import type { Ui } from "./locales/en/ui";
 import { LANGS, pluralForm, type UiLang } from "./locales/langs";
 
 export type { UiLang };
-export const UI_LANGS = (Object.keys(LANGS) as UiLang[]).map((id) => ({ id, name: LANGS[id].name, tag: LANGS[id].locale.split("-u-")[0] }));
+/** Seçicilerdeki sıra: Latin adlar alfabetik, sonra diğer yazılar. */
+const ORDER = new Intl.Collator("en");
+export const UI_LANGS = (Object.keys(LANGS) as UiLang[])
+  .map((id) => ({ id, name: LANGS[id].name, tag: LANGS[id].locale.split("-u-")[0] }))
+  .sort((a, b) => ORDER.compare(a.name, b.name));
 
-const LOADERS: Record<Exclude<UiLang, "en">, () => Promise<{ default: Locale }>> = {
-  zh: () => import("./locales/zh"),
-  hi: () => import("./locales/hi"),
-  es: () => import("./locales/es"),
-  ar: () => import("./locales/ar"),
-  fr: () => import("./locales/fr"),
-  pt: () => import("./locales/pt"),
-  ru: () => import("./locales/ru"),
-  tr: () => import("./locales/tr"),
-  de: () => import("./locales/de"),
-  ja: () => import("./locales/ja"),
-  sv: () => import("./locales/sv"),
-};
+/** Her dil klasörü ayrı parça; İngilizce gömülü. Eksik `index.ts`'i check-locales yakalar. */
+const LOADERS = import.meta.glob<{ default: Locale }>(["./locales/*/index.ts", "!./locales/en/index.ts"]);
 const loaded: Partial<Record<UiLang, Locale>> = { en };
 
 async function loadLang(lang: UiLang) {
-  if (lang !== "en") loaded[lang] ??= (await LOADERS[lang]()).default;
+  if (lang !== "en") loaded[lang] ??= (await LOADERS[`./locales/${lang}/index.ts`]()).default;
 }
 
 /** Yüklenmiş dilin içeriği; seçili dil çizimden önce hep yüklüdür. */

@@ -23,6 +23,7 @@
       "deb": {
         "depends": ["espeak-ng"],
         "recommends": ["fonts-noto-cjk", "fonts-noto-core"],
+        "desktopTemplate": "../packaging/photudy-deb.desktop",
         "files": {
           "/usr/share/doc/photudy/copyright": "../LICENSE",
           "/usr/share/doc/photudy/IPADIC-COPYING": "data/IPADIC-COPYING"

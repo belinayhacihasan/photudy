@@ -2,7 +2,7 @@ import { useI18n, UI_LANGS, type UiLang } from "../lib/i18n";
 import { Check, Globe } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
-/** Üst bardaki dil menüsü: her dil kendi adıyla. Oklar gezer, Enter/Boşluk seçer, Escape kapatır. */
+/** Üst bardaki dil menüsü: her dil kendi adıyla. Oklar ve ilk harf gezer, Enter/Boşluk seçer, Escape kapatır. */
 export default function LanguageMenu() {
   const { t, lang, setLang } = useI18n();
   const [open, setOpen] = useState(false);
@@ -42,6 +42,12 @@ export default function LanguageMenu() {
       items.at(next % items.length)!.focus();
     } else if (e.key === "Escape") close();
     else if (e.key === "Tab") setOpen(false);
+    else if (e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      // Harf: o harfle başlayan bir sonraki dil (aynı harf tekrar basılınca sıradaki).
+      e.preventDefault();
+      const after = [...items.slice(at + 1), ...items.slice(0, at + 1)];
+      after.find((x) => x.textContent!.trim()[0].localeCompare(e.key, "en", { sensitivity: "base" }) === 0)?.focus();
+    }
   };
 
   return (
@@ -61,7 +67,13 @@ export default function LanguageMenu() {
       </button>
       {open && (
         <div role="menu" aria-label={t("settings.language")} className="aero-window absolute end-0 top-full mt-1.5 w-max min-w-44 p-1!">
-          <div className="aero-body flex flex-col py-1">
+          <div
+            className="aero-body flex flex-col overflow-y-auto py-1"
+            // Pencerenin altına kadar; gerisi kayar.
+            ref={(el) => {
+              if (el) el.style.maxHeight = `${window.innerHeight - el.getBoundingClientRect().top - 12}px`;
+            }}
+          >
             {UI_LANGS.map(({ id, name, tag }) => (
               <button
                 key={id}

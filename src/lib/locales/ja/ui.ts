@@ -637,7 +637,8 @@ export const ui: Ui = {
     "remind20": "Dr. Photon：今日が終わる前の、最後のお知らせです",
     "blockTitle": "Photudy 集中ブロック",
     "blockBody": "集中モード中は{host}を開けません。",
-    "blockHint": "勉強に戻りましょう。このサイトは休憩まで待ってくれます。"
+    "blockHint": "勉強に戻りましょう。このサイトは休憩まで待ってくれます。",
+    "tagline": "Dr. Pengino Po Photon と学ぶ、オフライン優先のデスクトップ学習アプリ"
   },
   "band": {
     "Kızılötesi": "赤外線",

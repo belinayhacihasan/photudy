@@ -7,8 +7,8 @@ arch=('x86_64')
 license=('MIT')
 depends=('webkit2gtk-4.1' 'gtk3' 'xdg-utils' 'hicolor-icon-theme' 'espeak-ng')
 makedepends=('cargo' 'npm')
-optdepends=('noto-fonts: Arabic and Devanagari text'
-            'noto-fonts-cjk: Chinese and Japanese text'
+optdepends=('noto-fonts: Arabic, Armenian, Bengali, Devanagari, Hebrew and Thai text'
+            'noto-fonts-cjk: Chinese, Japanese and Korean text'
             'piper-tts: higher quality offline text-to-speech')
 options=('!lto' '!debug')
 

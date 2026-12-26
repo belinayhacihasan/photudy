@@ -1,5 +1,6 @@
 // Dil kaydı. Yalnız veri + çoğul kuralı: scripts/check-locales.mjs de (Node) bu dosyayı okur.
-export type UiLang = "en" | "zh" | "hi" | "es" | "ar" | "fr" | "pt" | "ru" | "tr" | "de" | "ja" | "sv";
+export type UiLang = "en" | "zh" | "hi" | "es" | "ar" | "fr" | "pt" | "ru" | "tr" | "de" | "ja" | "sv"
+  | "bn" | "ur" | "id" | "vi" | "ko" | "fa" | "it" | "th" | "pl" | "ms" | "af" | "ro" | "sr" | "he" | "hu" | "hy" | "el";
 
 export interface LangInfo {
   /** Dilin kendi adı. */
@@ -28,6 +29,23 @@ export const LANGS: Record<UiLang, LangInfo> = {
   de: { name: "Deutsch", locale: "de-DE", plural: TWO },
   ja: { name: "日本語", locale: "ja-JP", plural: ["other"], comma: "、" },
   sv: { name: "Svenska", locale: "sv-SE", plural: TWO },
+  bn: { name: "বাংলা", locale: "bn-BD-u-nu-latn", plural: TWO },
+  ur: { name: "اردو", locale: "ur-PK", plural: TWO, dir: "rtl", comma: "، " },
+  id: { name: "Bahasa Indonesia", locale: "id-ID", plural: ["other"] },
+  vi: { name: "Tiếng Việt", locale: "vi-VN", plural: ["other"] },
+  ko: { name: "한국어", locale: "ko-KR", plural: ["other"] },
+  fa: { name: "فارسی", locale: "fa-IR-u-ca-gregory-nu-latn", plural: TWO, dir: "rtl", comma: "، " },
+  it: { name: "Italiano", locale: "it-IT", plural: TWO },
+  th: { name: "ไทย", locale: "th-TH-u-ca-gregory-nu-latn", plural: ["other"] },
+  pl: { name: "Polski", locale: "pl-PL", plural: ["one", "few", "many"] },
+  ms: { name: "Bahasa Melayu", locale: "ms-MY", plural: ["other"] },
+  af: { name: "Afrikaans", locale: "af-ZA", plural: TWO },
+  ro: { name: "Română", locale: "ro-RO", plural: ["one", "few", "other"] },
+  sr: { name: "Српски", locale: "sr-Cyrl-RS", plural: ["one", "few", "other"] },
+  he: { name: "עברית", locale: "he-IL", plural: ["one", "two", "other"], dir: "rtl" },
+  hu: { name: "Magyar", locale: "hu-HU", plural: TWO },
+  hy: { name: "Հայերեն", locale: "hy-AM", plural: TWO },
+  el: { name: "Ελληνικά", locale: "el-GR", plural: TWO },
 };
 
 /** `a|b|c` metninden `n`'e uyan biçim; tek biçim her sayıda geçerlidir. */

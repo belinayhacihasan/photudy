@@ -636,7 +636,8 @@ export const ui = {
     "remind20": "Dr. Photon: last call before the day ends",
     "blockTitle": "Photudy Focus Block",
     "blockBody": "{host} is not allowed in focus mode.",
-    "blockHint": "Back to your lesson; this site can wait for the break."
+    "blockHint": "Back to your lesson; this site can wait for the break.",
+    "tagline": "Offline-first study desktop app with Dr. Pengino Po Photon"
   },
   "band": {
     "Kızılötesi": "Infrared",

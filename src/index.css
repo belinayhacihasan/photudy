@@ -11,17 +11,24 @@
    Arapçada "UI" aileleri: WebKitGTK düz Noto Arabic'te kelimeleri taban çizgisinden kaydırıyor. */
 :lang(zh) { --script: "Noto Sans CJK SC", "Source Han Sans SC", "Noto Sans SC", "Microsoft YaHei", "WenQuanYi Zen Hei"; }
 :lang(ja) { --script: "Noto Sans CJK JP", "Source Han Sans JP", "Noto Sans JP", "Yu Gothic", "IPAGothic"; }
-:lang(ar) { --script: "Noto Sans Arabic UI", "Noto Naskh Arabic UI", "DejaVu Sans", "Noto Sans Arabic"; }
+:is(:lang(ar), :lang(fa), :lang(ur)) { --script: "Noto Sans Arabic UI", "Noto Naskh Arabic UI", "DejaVu Sans", "Noto Sans Arabic", "Noto Naskh Arabic"; }
 :lang(hi) { --script: "Noto Sans Devanagari UI", "Noto Sans Devanagari", "Lohit Devanagari"; }
-:is(:lang(zh), :lang(ja), :lang(ar), :lang(hi)) {
+:lang(bn) { --script: "Noto Sans Bengali UI", "Noto Sans Bengali", "Lohit Bengali"; }
+:lang(th) { --script: "Noto Sans Thai", "Noto Sans Thai Looped", "Loma", "Garuda"; }
+:lang(he) { --script: "Noto Sans Hebrew", "DejaVu Sans"; }
+:lang(hy) { --script: "Noto Sans Armenian", "DejaVu Sans"; }
+:lang(ko) { --script: "Noto Sans CJK KR", "Source Han Sans KR", "Noto Sans KR", "NanumGothic"; }
+/* Korece satır kelime arasından bölünür. */
+:lang(ko) { word-break: keep-all; overflow-wrap: break-word; }
+:is(:lang(zh), :lang(ja), :lang(ko), :lang(ar), :lang(fa), :lang(ur), :lang(hi), :lang(bn), :lang(th), :lang(he), :lang(hy)) {
   --font-sans: "Trebuchet MS", "Segoe UI", var(--script), "DejaVu Sans", sans-serif;
   --font-serif: "Georgia", "DejaVu Serif", var(--script), serif;
 }
 @layer base { [lang] { font-family: var(--font-sans); } }
 /* Bu yazılarda italik yoktur (yapay eğme okunmaz); Latin kalan adlar `lang="en"` taşır, kullanıcının notu serbesttir. */
-:is(em, .italic, .aero-hero):is(:lang(zh), :lang(ja), :lang(ar), :lang(hi)):not(.note-doc *) { font-style: normal; }
+:is(em, .italic, .aero-hero):is(:lang(zh), :lang(ja), :lang(ko), :lang(ar), :lang(fa), :lang(ur), :lang(hi), :lang(bn), :lang(th), :lang(he)):not(.note-doc *) { font-style: normal; }
 /* Harf aralığı bitişik yazıyı koparır. */
-:is(.card-side, .book-title):is(:lang(ar), :lang(hi)) { letter-spacing: 0; }
+:is(.card-side, .book-title):is(:lang(ar), :lang(fa), :lang(ur), :lang(hi), :lang(bn), :lang(th)) { letter-spacing: 0; }
 
 :root {
   color-scheme: light;

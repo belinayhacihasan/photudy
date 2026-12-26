@@ -637,7 +637,8 @@ export const ui: Ui = {
     "remind20": "Dr. Photon: última chamada antes de o dia acabar",
     "blockTitle": "Bloqueio de foco do Photudy",
     "blockBody": "{host} não é permitido no modo foco.",
-    "blockHint": "De volta à lição; este site pode esperar a pausa."
+    "blockHint": "De volta à lição; este site pode esperar a pausa.",
+    "tagline": "Aplicativo de estudos para computador, feito para funcionar offline, com Dr. Pengino Po Photon"
   },
   "band": {
     "Kızılötesi": "Infravermelho",

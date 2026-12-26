@@ -637,7 +637,8 @@ export const ui: Ui = {
     "remind20": "Dr. Photon: sista påminnelsen innan dagen är slut",
     "blockTitle": "Photudy fokusblockering",
     "blockBody": "{host} är inte tillåten i fokusläget.",
-    "blockHint": "Tillbaka till lektionen; den här sidan kan vänta till pausen."
+    "blockHint": "Tillbaka till lektionen; den här sidan kan vänta till pausen.",
+    "tagline": "Studieapp för datorn som fungerar offline, med Dr. Pengino Po Photon"
   },
   "band": {
     "Kızılötesi": "Infrarött",

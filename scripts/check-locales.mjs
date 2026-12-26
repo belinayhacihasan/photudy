@@ -1,7 +1,8 @@
 // Dil dosyalarını İngilizce kaynakla karşılaştırır; hata varsa çıkış kodu 1 (derleme düşer).
 //   node scripts/check-locales.mjs          tüm diller, kısa özet
 //   node scripts/check-locales.mjs fr ja    yalnız bu diller, uyarılar tek tek listelenir
-import { readdirSync } from "node:fs";
+//   node scripts/check-locales.mjs --write  packaging/*.desktop açıklamalarını ui.native.tagline'dan yeniler
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 
 const DIR = new URL("../src/lib/locales/", import.meta.url);
 const FILES = ["ui", "photon", "messages"];
@@ -17,15 +18,16 @@ const source = async (id, file) => (await import(new URL(`${id}/${file}.ts`, DIR
 const unique = (text, re) => [...new Set(text.match(re))].sort().join(" ");
 const PARAM = /\{\w+\}/g;
 /** Olduğu gibi kalması gereken parçalar. */
-const FIXED = /sudo [a-z]+ \S+ espeak-ng|manifest\.json|\$\$…\$\$|\$…\$|\$\$\.\.\.\$\$|\$\.\.\.\$|\.onnx\.json|\.onnx|\.json|https?:\/\/|127\.0\.0\.1|E = hν|[←→]/g;
+const FIXED = /sudo [a-z]+ \S+ espeak-ng|manifest\.json|\$\$…\$\$|\$…\$|\$\$\.\.\.\$\$|\$\.\.\.\$|\.onnx\.json|\.onnx|\.json|https?:\/\/|127\.0\.0\.1|E = hν|Dr\. Pengino Po Photon|[←→]/g;
 const BRANDS = /Photudy|Dr\. Photon|Pomodoro|FSRS|Piper|espeak-ng|LaTeX/g;
-/** Üst bar tek satırda kalsın (1366 px): sekme adlarının ve durum hapının toplam genişliği; CJK/Hintçe harfi iki sayılır. */
+/** Üst bar tek satırda kalsın (1366 px): sekme adlarının ve durum hapının toplam genişliği; CJK/Korece/Hintçe/Bengalce harfi iki sayılır. */
 const NAV_MAX = 78;
-const width = (text) => [...text].reduce((w, c) => w + (/[\u0900-\u097f\u3000-\u9fff\uff00-\uffef]/.test(c) ? 1.7 : /\p{M}/u.test(c) ? 0 : 1), 0);
+const width = (text) => [...text].reduce((w, c) => w + (/[\u0900-\u09ff\u3000-\u9fff\uac00-\ud7af\uff00-\uffef]/.test(c) ? 1.7 : /\p{M}/u.test(c) ? 0 : 1), 0);
 
 const en = new Map();
 for (const file of FILES) flat(await source("en", file), file, en);
-const picked = process.argv.slice(2);
+const write = process.argv.includes("--write");
+const picked = process.argv.slice(2).filter((a) => a !== "--write");
 const dirs = readdirSync(DIR, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
 const errors = [];
 for (const id of new Set([...dirs, ...picked])) if (!LANGS[id]) errors.push(`${id}: langs.ts içinde yok`);
@@ -37,6 +39,7 @@ for (const id of Object.keys(LANGS)) {
   const fail = (key, why) => errors.push(`${id} ${key}: ${why}`);
   const texts = new Map();
   const todo = [];
+  if (!existsSync(new URL(`${id}/index.ts`, DIR))) errors.push(`${id}/index.ts: yok`);
   for (const file of FILES)
     try {
       const value = await source(id, file);
@@ -93,6 +96,24 @@ for (const id of Object.keys(LANGS)) {
   console.log(`${id}: ${texts.size}/${en.size} metin, İngilizceyle aynı ${same}, uyarı ${warnings.length}${todo.length ? ` — ÇEVRİLMEDİ: ${todo.join(", ")}` : ""}`);
   if (picked.length) for (const w of warnings.slice(0, 200)) console.log(`  uyarı ${w}`);
 }
+// Uygulama menüsü: çevrilmemiş dil satır almaz. .deb şablonu aynı içerik, kategoriyi Tauri doldurur.
+const DESKTOP = new URL("../packaging/photudy.desktop", import.meta.url);
+const DEB = new URL("../packaging/photudy-deb.desktop", import.meta.url);
+const CODES = { pt: "pt_BR", zh: "zh_CN" };
+const enUi = await source("en", "ui");
+const comments = [`Comment=${enUi.native.tagline}`];
+for (const id of Object.keys(LANGS)) {
+  const ui = await source(id, "ui").catch(() => enUi);
+  if (ui !== enUi && ui.native.tagline) comments.push(`Comment[${CODES[id] ?? id}]=${ui.native.tagline}`);
+}
+const desktop = readFileSync(DESKTOP, "utf8")
+  .replace(/^Comment(\[.*\])?=.*\n/gm, "")
+  .replace(/^Name=.*\n/m, (name) => `${name}${comments.join("\n")}\n`);
+for (const [file, text] of [[DESKTOP, desktop], [DEB, desktop.replace(/^Categories=.*$/m, "Categories={{categories}}")]]) {
+  if (write) writeFileSync(file, text);
+  else if (!existsSync(file) || readFileSync(file, "utf8") !== text) errors.push(`packaging/${file.pathname.split("/").pop()}: eski; node scripts/check-locales.mjs --write`);
+}
+
 if (errors.length) {
   console.error(`\n${errors.length} HATA`);
   for (const e of errors.slice(0, 200)) console.error(`  ${e}`);

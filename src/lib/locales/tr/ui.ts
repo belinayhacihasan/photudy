@@ -637,7 +637,8 @@ export const ui: Ui = {
     "remind20": "Dr. Photon: gün bitmeden son hatırlatma",
     "blockTitle": "Photudy Odak Bloğu",
     "blockBody": "{host} odak modunda izinli değil.",
-    "blockHint": "Dersine dön; bu site mola saatini bekleyebilir."
+    "blockHint": "Dersine dön; bu site mola saatini bekleyebilir.",
+    "tagline": "Dr. Pengino Po Photon ile internetsiz çalışmaya öncelik veren masaüstü ders uygulaması"
   },
   "band": {
     "Kızılötesi": "Kızılötesi",

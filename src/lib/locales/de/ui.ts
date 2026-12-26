@@ -637,7 +637,8 @@ export const ui: Ui = {
     "remind20": "Dr. Photon: letzte Erinnerung vor Tagesende",
     "blockTitle": "Photudy Fokusblock",
     "blockBody": "{host} ist im Fokusmodus nicht erlaubt.",
-    "blockHint": "Zurück zum Lernen; diese Seite kann bis zur Pause warten."
+    "blockHint": "Zurück zum Lernen; diese Seite kann bis zur Pause warten.",
+    "tagline": "Offline-first-Lern-App für den Desktop mit Dr. Pengino Po Photon"
   },
   "band": {
     "Kızılötesi": "Infrarot",
