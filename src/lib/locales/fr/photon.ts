@@ -56,7 +56,7 @@ export const photon: Photon = {
     },
     "friction": {
       "title": "Vaincre le frottement statique : la règle des 2 minutes",
-      "why": "Mettre en mouvement un corps au repos est plus dur que de le maintenir en mouvement. Réduis le démarrage.",
+      "why": "Mettre en mouvement un corps au repos est plus dur que de le maintenir en mouvement. Rends le départ tout petit.",
       "steps": [
         "Choisis seulement la première étape de 2 minutes : ouvrir la page, écrire le titre, lire une question.",
         "Lance un minuteur de 2 minutes et ne fais que ça.",
@@ -86,9 +86,9 @@ export const photon: Photon = {
     },
     "seminar": {
       "title": "Le premier séminaire",
-      "fact": "Quand le jeune Feynman a donné son premier séminaire, Einstein et Pauli étaient dans la salle. Il avait très peur ; une fois plongé dans les équations, le trac a disparu.",
+      "fact": "Quand le jeune Feynman a donné son premier séminaire, Einstein et Pauli étaient dans la salle. Il était très nerveux ; une fois plongé dans les équations, le trac a disparu.",
       "penguin": "J’ai apporté un poisson au premier rang. Personne n’a mangé pendant l’exposé, sauf moi.",
-      "lesson": "En exposé ou à un examen, détourne ton attention de toi vers le problème."
+      "lesson": "Pendant un exposé ou un examen, détourne ton attention de toi vers le problème."
     },
     "compass": {
       "title": "La boussole",
@@ -100,7 +100,7 @@ export const photon: Photon = {
       "title": "L’office des brevets",
       "fact": "En 1905, tout en travaillant à plein temps à l’office des brevets de Berne, Einstein a publié des articles sur l’effet photoélectrique, le mouvement brownien et la relativité restreinte.",
       "penguin": "Lire l’article sur l’effet photoélectrique m’a rempli de fierté : E = hν. Je raconte que mon nom de famille vient de là.",
-      "lesson": "Peu de temps, ce n’est pas pas de temps ; de petits blocs réguliers finissent en grand travail."
+      "lesson": "Avoir peu de temps, ce n’est pas ne pas en avoir du tout ; de petits blocs réguliers finissent par faire un grand travail."
     },
     "violin": {
       "title": "Lina",
@@ -141,7 +141,7 @@ export const photon: Photon = {
       ]
     },
     "overwhelmed": {
-      "label": "Je croule sous tout",
+      "label": "Tout me submerge",
       "replies": [
         {
           "action": "Rassemble les papiers du bureau en une seule pile.",
@@ -185,8 +185,8 @@ export const photon: Photon = {
       "replies": [
         {
           "action": "Se redresse à côté du livre de Physique quantique.",
-          "text": "Le trac est de l’énergie injectée dans ton système. Si on la dirige vers les problèmes, elle produit un travail.",
-          "micro": "Écris sans regarder 3 choses que tu sais. Tu as un sol sous les pieds."
+          "text": "Le trac est de l’énergie injectée dans ton système. Si on la dirige vers les problèmes, elle fournit un travail.",
+          "micro": "Écris sans regarder 3 choses que tu sais. Tu pars d’une base solide."
         },
         {
           "action": "Te tend un crayon.",
@@ -210,7 +210,7 @@ export const photon: Photon = {
         },
         {
           "action": "Balaie le bureau avec son aile.",
-          "text": "Chaque stimulus est une mesure qui effondre la fonction d’onde. Réduisons le nombre de mesures.",
+          "text": "Chaque stimulus est une mesure qui fait s’effondrer la fonction d’onde. Réduisons le nombre de mesures.",
           "micro": "Note la distraction sur un papier « plus tard », puis regarde une seule question."
         },
         {
@@ -237,7 +237,7 @@ export const photon: Photon = {
       {
         "stage": "Doctorat (Ph.D.)",
         "place": "Caltech (Institut de technologie de Californie) — Électrodynamique quantique (QED) et dynamique de l’impulsion des photons",
-        "story": "Thèse : « De grands sauts quantiques avec de petites ailes : sur l’apprentissage de l’entropie »."
+        "story": "Thèse : « De grands sauts quantiques avec de petites ailes : sur l’entropie de l’apprentissage »."
       },
       {
         "stage": "Aujourd’hui",
@@ -283,6 +283,6 @@ export const photon: Photon = {
       "Thé chaud par temps froid"
     ],
     "motto": "Le frottement statique est plus fort que le cinétique : passe les 2 premières minutes, l’élan fait le reste !",
-    "note": "Dr. Pengino Po Photon est un personnage fictif. Ses diplômes, ses souvenirs et ses amitiés avec Feynman et Einstein sont imaginaires ; ce ne sont pas des informations biographiques réelles."
+    "note": "Le Dr. Pengino Po Photon est un personnage fictif. Ses diplômes, ses souvenirs et ses amitiés avec Feynman et Einstein sont imaginaires ; ce ne sont pas des informations biographiques réelles."
   }
 };

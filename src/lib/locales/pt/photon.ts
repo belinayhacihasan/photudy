@@ -28,7 +28,7 @@ export const photon: Photon = {
       "steps": [
         "Faça cartões pequenos: um cartão, uma informação.",
         "Tente de verdade dizer a resposta antes de olhar.",
-        "Avalie com honestidade: se não lembrou, “De novo” não é fracasso, é dado.",
+        "Avalie com honestidade: se não lembrou, “De novo” não é fracasso, é um dado.",
         "Tente zerar os cartões do dia; pouco e sempre vence muito e raramente."
       ]
     },
@@ -242,7 +242,7 @@ export const photon: Photon = {
       {
         "stage": "Hoje",
         "place": "Sala de estudos do Photudy",
-        "story": "Ele fica sentado em frente à estante e entrega a quem trava impulso, chá quente e microtarefas de 2 minutos."
+        "story": "Ele fica sentado em frente à estante e entrega a quem trava momentum, chá quente e microtarefas de 2 minutos."
       }
     ],
     "friends": [
@@ -282,7 +282,7 @@ export const photon: Photon = {
       "Biscoitos de peixe",
       "Chá quente no frio"
     ],
-    "motto": "O atrito estático é maior que o cinético — é só passar dos 2 primeiros minutos que o impulso faz o resto!",
+    "motto": "O atrito estático é maior que o cinético — é só passar dos 2 primeiros minutos que o momentum faz o resto!",
     "note": "Dr. Pengino Po Photon é um personagem fictício. Os diplomas, as lembranças e as amizades com Feynman e Einstein são imaginários; não são informações biográficas reais."
   }
 };

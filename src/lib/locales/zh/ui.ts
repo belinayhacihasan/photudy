@@ -199,7 +199,7 @@ export const ui: Ui = {
     "deleteBookmark": "删除书签 {name}",
     "noBookmarks": "还没有书签。",
     "results": "搜索结果",
-    "matches": "{n} 页中有匹配内容",
+    "matches": "{n} 页有匹配内容",
     "scanned": "（已扫描 {done}/{total}）",
     "page": "第 {page} 页",
     "fit": "适应宽度",

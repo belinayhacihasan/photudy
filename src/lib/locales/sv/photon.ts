@@ -28,7 +28,7 @@ export const photon: Photon = {
       "steps": [
         "Håll korten små: ett kort, ett faktum.",
         "Försök verkligen säga svaret innan du tittar.",
-        "Betygsätt ärligt: om du inte kom ihåg är ”Igen” inget misslyckande, det är data.",
+        "Betygsätt ärligt: om du inte kom ihåg det är ”Igen” inget misslyckande, det är data.",
         "Försök beta av dagens kort varje dag; kort och regelbundet slår långt och sällan."
       ]
     },
@@ -175,7 +175,7 @@ export const photon: Photon = {
         },
         {
           "action": "Ler med kisande ögon.",
-          "text": "Framtidens du kommer att prata med samma pingvin. Lämna en liten present.",
+          "text": "Framtidens du kommer att prata med samma pingvin. Ge den en liten present.",
           "micro": "Skriv rubriken och de tre första punkterna till inlämningen; du behöver inte lösa den."
         }
       ]

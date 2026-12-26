@@ -106,7 +106,7 @@ export const ui = {
     "newTaskPh": "New task…",
     "priority": "Priority",
     "noTasks": "No tasks for this day yet.",
-    "dayProgress": "Tasks completed today: {done}/{total}",
+    "dayProgress": "Tasks completed that day: {done}/{total}",
     "completedAria": "{name} completed",
     "progressAria": "{name} progress",
     "progress": "Progress {pct}%",

@@ -33,7 +33,7 @@ export const photon: Photon = {
       ]
     },
     "math": {
-      "title": "Estrategia para problemas de mates e integrales",
+      "title": "Estrategia para problemas de matemáticas e integrales",
       "why": "Resolver un problema es una búsqueda; buscar con método es más rápido que quedarse mirando.",
       "steps": [
         "Escribe qué te dan, qué te piden y el dominio; haz un dibujo si puedes.",
@@ -56,11 +56,11 @@ export const photon: Photon = {
     },
     "friction": {
       "title": "Vencer la fricción estática: la regla de los 2 minutos",
-      "why": "Mover un cuerpo en reposo cuesta más que mantenerlo en movimiento. Haz pequeño el arranque.",
+      "why": "Mover un cuerpo en reposo cuesta más que mantenerlo en movimiento. Haz más pequeño el comienzo.",
       "steps": [
         "Elige solo el primer paso de 2 minutos: abrir la página, escribir el título, leer una pregunta.",
         "Pon un temporizador de 2 minutos y haz solo eso.",
-        "Cuando acabe el tiempo, puedes parar libremente.",
+        "Cuando acabe el tiempo, eres libre de parar.",
         "Si quieres seguir, empieza un Pomodoro de 25 minutos."
       ]
     }
@@ -100,7 +100,7 @@ export const photon: Photon = {
       "title": "La oficina de patentes",
       "fact": "En 1905, mientras trabajaba a jornada completa en la oficina de patentes de Berna, Einstein publicó artículos sobre el efecto fotoeléctrico, el movimiento browniano y la relatividad especial.",
       "penguin": "Leer el artículo del efecto fotoeléctrico me llenó de orgullo: E = hν. Voy contando que de ahí me viene el apellido.",
-      "lesson": "Poco tiempo no es nada de tiempo; los bloques pequeños y regulares suman grandes obras."
+      "lesson": "Tener poco tiempo no es lo mismo que no tener tiempo; los bloques pequeños y regulares acaban sumando un gran trabajo."
     },
     "violin": {
       "title": "Lina",
@@ -185,8 +185,8 @@ export const photon: Photon = {
       "replies": [
         {
           "action": "Se yergue junto al libro de Física Cuántica.",
-          "text": "Los nervios son energía que entra en tu sistema. Si la apuntamos a los problemas, produce trabajo.",
-          "micro": "Escribe sin mirar 3 cosas que sabes. Tienes suelo bajo los pies."
+          "text": "Los nervios son energía que entra en tu sistema. Si la apuntamos a los problemas, realiza trabajo.",
+          "micro": "Escribe sin mirar 3 cosas que sabes. Ya pisas terreno firme."
         },
         {
           "action": "Te pasa un lápiz.",
@@ -206,7 +206,7 @@ export const photon: Photon = {
         {
           "action": "Sopla el polvo de la lente.",
           "text": "La luz está dispersa. Un láser necesita una sola frecuencia: una pestaña, una tarea.",
-          "micro": "Deja el móvil en otra habitación y cierra las pestañas que sobran."
+          "micro": "Deja el teléfono en otra habitación y cierra las pestañas que sobran."
         },
         {
           "action": "Barre la mesa con el ala.",
@@ -237,7 +237,7 @@ export const photon: Photon = {
       {
         "stage": "Doctorado (Ph.D.)",
         "place": "Caltech (Instituto de Tecnología de California) — Electrodinámica cuántica (QED) y dinámica del momento del fotón",
-        "story": "Tesis: «Grandes saltos cuánticos con alas pequeñas: sobre cómo aprender entropía»."
+        "story": "Tesis: «Grandes saltos cuánticos con alas pequeñas: sobre la entropía del aprendizaje»."
       },
       {
         "stage": "Actualidad",
@@ -280,9 +280,9 @@ export const photon: Photon = {
       "Gestión de la entropía",
       "Atravesar por efecto túnel la barrera de la procrastinación",
       "Galletitas de pescado",
-      "Té caliente con frío"
+      "Té caliente cuando hace frío"
     ],
     "motto": "La fricción estática es mayor que la cinética: ¡supera los primeros 2 minutos y el impulso hará el resto!",
-    "note": "Dr. Pengino Po Photon es un personaje ficticio. Sus títulos, sus recuerdos y sus amistades con Feynman y Einstein son imaginarios; esto no es información biográfica real."
+    "note": "El Dr. Pengino Po Photon es un personaje ficticio. Sus títulos, sus recuerdos y sus amistades con Feynman y Einstein son imaginarios; esto no es información biográfica real."
   }
 };

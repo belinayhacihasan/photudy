@@ -45,7 +45,7 @@ export const messages: Messages = {
   "notJson": "Это не корректный файл JSON",
   "ttsEmpty": "Нет текста для озвучки",
   "ttsTooLong": "Текст слишком длинный для озвучки",
-  "modelDesktopOnly": "Импорт модели работает только в приложении для компьютера",
+  "modelDesktopOnly": "Импорт модели работает только в десктопном приложении",
   "modelNoData": "Данные модели не получены",
   "fileNameMissing": "Нет имени файла",
   "voiceHint": "Для озвучки установи пакет espeak-ng (CachyOS/Arch: sudo pacman -S espeak-ng; Debian/Ubuntu: sudo apt install espeak-ng). Для более приятного голоса импортируй модель Piper .onnx и её файл .onnx.json в разделе «Голос и озвучка».",
