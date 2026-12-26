@@ -1,5 +1,6 @@
-use std::fs::{self, OpenOptions};
+use std::fs::{self, File, OpenOptions};
 use std::io::Write;
+use std::os::unix::fs::FileExt;
 use std::path::{Component, Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -162,9 +163,28 @@ pub fn import(
     get(conn, conn.last_insert_rowid())
 }
 
-pub fn read(conn: &Connection, dir: &Path, id: i64) -> Result<Vec<u8>, String> {
-    let book = get(conn, id)?;
-    fs::read(resolve(dir, &book.file_path)?).map_err(|e| format!("PDF okunamadı: {e}"))
+/// Parça başına üst sınır; büyük aralığı arayüz böler (`pdf.ts`).
+const MAX_RANGE: u64 = 8 * 1024 * 1024;
+
+/// DB yalnız yol için gerekir; dosya kilit bırakıldıktan sonra okunur.
+pub fn pdf_path(conn: &Connection, dir: &Path, id: i64) -> Result<PathBuf, String> {
+    resolve(dir, &get(conn, id)?.file_path)
+}
+
+pub fn pdf_size(path: &Path) -> Result<u64, String> {
+    fs::metadata(path).map(|m| m.len()).map_err(|e| format!("PDF okunamadı: {e}"))
+}
+
+/// `[begin, end)` baytları.
+pub fn read_range(path: &Path, begin: u64, end: u64) -> Result<Vec<u8>, String> {
+    if begin >= end || end - begin > MAX_RANGE || end > pdf_size(path)? {
+        return Err("Geçersiz dosya aralığı".into());
+    }
+    let mut bytes = vec![0; (end - begin) as usize];
+    File::open(path)
+        .and_then(|f| f.read_exact_at(&mut bytes, begin))
+        .map_err(|e| format!("PDF okunamadı: {e}"))?;
+    Ok(bytes)
 }
 
 pub fn update_meta(conn: &Connection, id: i64, title: &str, subject: &str) -> Result<Book, String> {
@@ -351,6 +371,11 @@ mod tests {
     use super::*;
     use crate::db::{list_recent_study_events, tests::temp_db};
 
+    fn read(conn: &Connection, dir: &Path, id: i64) -> Result<Vec<u8>, String> {
+        let path = pdf_path(conn, dir, id)?;
+        read_range(&path, 0, pdf_size(&path)?)
+    }
+
     const PDF: &[u8] = b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\nbody\n%%EOF";
 
     #[test]
@@ -392,6 +417,25 @@ mod tests {
         assert!(!dir.join(&book.file_path).exists());
         assert!(read(&conn, &dir, book.id).is_err());
         assert_eq!(list(&conn, None).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn range_bounds() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("x.pdf");
+        fs::write(&path, PDF).unwrap();
+        let len = PDF.len() as u64;
+        assert_eq!(pdf_size(&path).unwrap(), len);
+        assert_eq!(read_range(&path, 1, 4).unwrap(), b"PDF");
+        assert_eq!(read_range(&path, len - 1, len).unwrap(), b"F");
+        for (begin, end) in [(0, 0), (4, 1), (0, len + 1), (len, len + 1), (0, u64::MAX)] {
+            assert!(read_range(&path, begin, end).is_err(), "{begin}..{end}");
+        }
+        File::create(&path).unwrap().set_len(MAX_RANGE + 1).unwrap();
+        assert!(read_range(&path, 0, MAX_RANGE + 1).is_err());
+        assert_eq!(read_range(&path, 1, MAX_RANGE + 1).unwrap().len() as u64, MAX_RANGE);
+        fs::remove_file(&path).unwrap();
+        assert!(read_range(&path, 0, 1).is_err());
     }
 
     #[test]

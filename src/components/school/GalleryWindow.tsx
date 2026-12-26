@@ -76,7 +76,7 @@ export default function GalleryWindow() {
               }}
             >
               <Photo photo={p} className="h-28 w-full rounded object-cover" />
-              <span className="block truncate pt-1 text-xs font-bold">{p.caption || " "}</span>
+              <span dir="auto" className="block truncate pt-1 text-xs font-bold">{p.caption || " "}</span>
             </button>
           </li>
         ))}
@@ -91,7 +91,7 @@ export default function GalleryWindow() {
               void run(() => ipc.updateSchoolPhotoCaption(open.id, caption));
             }}
           >
-            <input aria-label={t("gallery.caption")} className="aero-field flex-1" value={caption} onChange={(e) => setCaption(e.target.value)} />
+            <input dir="auto" aria-label={t("gallery.caption")} className="aero-field flex-1" value={caption} onChange={(e) => setCaption(e.target.value)} />
             <button type="submit" className="gel gel-blue px-3 py-1 text-xs">{t("common.save")}</button>
             <DeleteButton
               label={open.caption || t("gallery.photo")}

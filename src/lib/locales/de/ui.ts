@@ -1,6 +1,6 @@
-import type { Dict } from "./en";
+import type { Ui } from "../en/ui";
 
-export const de: Dict = {
+export const ui: Ui = {
   "common": {
     "save": "Speichern",
     "cancel": "Abbrechen",
@@ -440,6 +440,7 @@ export const de: Dict = {
     "activeWith": "Aktiv ({detail})",
     "blocked": "{address} (blockiert: {count})",
     "notApplied": " – nicht auf Systemproxy angewendet",
+    "proxyLine": "Proxy: {state}",
     "guardLine": "App-Schutz: {state}",
     "pauseShort": "Anhalten",
     "warnShort": "Warnen",
@@ -599,7 +600,7 @@ export const de: Dict = {
     "inDays": "in {n} Tag|in {n} Tagen",
     "calendarAction": "Glättet das Kalenderblatt mit dem Schwanz.",
     "examSoon": "{what}. Keine Zeit für neuen Stoff: Schau deine Fehlerliste an und schlaf genug.",
-    "examSplit": "{what}. Teilen wir die {days} Tage in {days} kleine Pakete; im heutigen steckt nur ein Thema.",
+    "examSplit": "{what}. Teilen wir die {n} Tage in {n} kleine Pakete; im heutigen steckt nur ein Thema.",
     "taskAction": "Tippt mit seinem kleinen blauen Flügel aufs Quantenphysik-Buch.",
     "taskPartial": "„{title}“ wartet bei {pct} %. Die Haftreibung hast du schon besiegt, jetzt bleibt nur Gleitreibung.",
     "taskNote": " In deiner Notiz steht „{note}“; genau dort sitzt die Reibung, also gib dort einen kleinen Schubs.",
@@ -608,8 +609,8 @@ export const de: Dict = {
     "allDone": "Alle heutigen Aufgaben ({total}) sind erledigt. Das System ist friedlich im Grundzustand gelandet.",
     "someDone": "Heute {done}/{total} Aufgaben erledigt. Wähle nur den ersten Schritt der nächsten.",
     "focusAction": "Wirft eine winzige Prise Photonen-Konfetti.",
-    "focusToday": "Heute warst du {minutes} Minuten fokussiert (volle Sitzungen: {sessions}). Das ist echte Arbeit, so echt wie E = hν!",
-    "focusWeek": "{minutes} Fokusminuten in den letzten 7 Tagen. Das erste Photon von heute ist noch unterwegs; eine Sitzung von 25 Minuten reicht.",
+    "focusToday": "Heute warst du {n} Minuten fokussiert (volle Sitzungen: {sessions}). Das ist echte Arbeit, so echt wie E = hν!",
+    "focusWeek": "{n} Fokusminuten in den letzten 7 Tagen. Das erste Photon von heute ist noch unterwegs; eine Sitzung von 25 Minuten reicht.",
     "focusNone": "Noch keine Fokussitzung in Sicht, kein Problem. Die erste Messung ist immer die lehrreichste.",
     "cardAction": "Schubst den Kartenstapel mit dem Schnabel.",
     "cardsDue": "{n} Karte wartet auf Wiederholung. Die Vergessenskurve ist geduldig, aber nicht unendlich; fang mit 5 Karten an.|{n} Karten warten auf Wiederholung. Die Vergessenskurve ist geduldig, aber nicht unendlich; fang mit 5 Karten an.",
@@ -621,12 +622,13 @@ export const de: Dict = {
     "helloNoon": "Guten Tag",
     "helloEvening": "Guten Abend",
     "waveAction": "Patscht mit den Flossen.",
-    "intro": "{hello}{name}! Ich bin Dr. Pengino Po Photon: Doktor der theoretischen Physik und Pinguin.",
+    "intro": "{hello}! Ich bin Dr. Pengino Po Photon: Doktor der theoretischen Physik und Pinguin.",
+    "introNamed": "{hello}, {name}! Ich bin Dr. Pengino Po Photon: Doktor der theoretischen Physik und Pinguin.",
     "lateHeadline": "Es ist spät; Schlaf gehört auch zum Lernen. 🌙",
     "headEvent": "„{title}“ {when}. Ein kleiner Schritt?",
     "headTask": "„{title}“ {pct} %: Gleitreibung ist der leichte Teil.",
     "headCards": "{n} Karte wartet auf Wiederholung.|{n} Karten warten auf Wiederholung.",
-    "headFocus": "{minutes} Min. Fokus! Du bist wie ein Photon.",
+    "headFocus": "{n} Min. Fokus! Du bist wie ein Photon.",
     "headIdle": "Ich bin da. Sag Bescheid, wenn du für das erste Photon bereit bist."
   },
   "native": {

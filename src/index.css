@@ -4,9 +4,24 @@
 
 /* Frutiger Aero. Yalnızca lokal fontlar — ağ isteği yok. */
 @theme {
-  --font-sans: "Trebuchet MS", "Segoe UI", "DejaVu Sans", sans-serif;
-  --font-serif: "Georgia", "DejaVu Serif", serif;
+  --font-sans: "Trebuchet MS", "Segoe UI", "DejaVu Sans", "Noto Sans Devanagari", "Noto Sans Arabic", "Noto Sans CJK SC", "Noto Sans CJK JP", sans-serif;
+  --font-serif: "Georgia", "DejaVu Serif", "Noto Sans Devanagari", "Noto Sans Arabic", "Noto Sans CJK SC", "Noto Sans CJK JP", serif;
 }
+/* Aynı Han karakteri Çince ve Japoncada farklı çizilir: yedek sırası dile göre.
+   Arapçada "UI" aileleri: WebKitGTK düz Noto Arabic'te kelimeleri taban çizgisinden kaydırıyor. */
+:lang(zh) { --script: "Noto Sans CJK SC", "Source Han Sans SC", "Noto Sans SC", "Microsoft YaHei", "WenQuanYi Zen Hei"; }
+:lang(ja) { --script: "Noto Sans CJK JP", "Source Han Sans JP", "Noto Sans JP", "Yu Gothic", "IPAGothic"; }
+:lang(ar) { --script: "Noto Sans Arabic UI", "Noto Naskh Arabic UI", "DejaVu Sans", "Noto Sans Arabic"; }
+:lang(hi) { --script: "Noto Sans Devanagari UI", "Noto Sans Devanagari", "Lohit Devanagari"; }
+:is(:lang(zh), :lang(ja), :lang(ar), :lang(hi)) {
+  --font-sans: "Trebuchet MS", "Segoe UI", var(--script), "DejaVu Sans", sans-serif;
+  --font-serif: "Georgia", "DejaVu Serif", var(--script), serif;
+}
+@layer base { [lang] { font-family: var(--font-sans); } }
+/* Bu yazılarda italik yoktur (yapay eğme okunmaz); Latin kalan adlar `lang="en"` taşır, kullanıcının notu serbesttir. */
+:is(em, .italic, .aero-hero):is(:lang(zh), :lang(ja), :lang(ar), :lang(hi)):not(.note-doc *) { font-style: normal; }
+/* Harf aralığı bitişik yazıyı koparır. */
+:is(.card-side, .book-title):is(:lang(ar), :lang(hi)) { letter-spacing: 0; }
 
 :root {
   color-scheme: light;
@@ -100,7 +115,7 @@ button.gel:active { transform: translateY(1px); filter: brightness(0.94); }
   backdrop-filter: blur(10px);
 }
 .aero-title {
-  display: flex; align-items: center; gap: 6px; margin: 0 -5px 0; padding: 5px 6px 5px 10px;
+  display: flex; align-items: center; gap: 6px; margin: 0 -5px 0; padding-block: 5px; padding-inline: 10px 6px;
   border-radius: 8px 8px 0 0; font-size: 13px; font-weight: 700; color: #06294f;
   background: linear-gradient(180deg, #e9f7ff 0%, #bfe2fb 48%, #6fb7ee 52%, #9fd3f8 100%);
 }
@@ -126,7 +141,7 @@ button.gel:active { transform: translateY(1px); filter: brightness(0.94); }
   background: linear-gradient(180deg, #d5dee8, #fbfdff 45%, #e6edf5);
   box-shadow: inset 0 2px 4px rgb(0 30 60 / 0.25);
 }
-.aero-fill { position: absolute; inset: 0 auto 0 0; transition: width 0.3s; }
+.aero-fill { position: absolute; inset-block: 0; inset-inline-start: 0; transition: width 0.3s; }
 .fill-green { background: linear-gradient(180deg, #c4f29f, #62c531 48%, #3d9f1c 52%, #86da50); }
 .fill-blue { background: linear-gradient(180deg, #bfe6ff, #48a9ee 48%, #1f82d2 52%, #6cc4fa); }
 .fill-pink { background: linear-gradient(180deg, #ffc2dd, #f5539a 48%, #d92a76 52%, #ff7cb4); }
@@ -148,25 +163,31 @@ button.gel:active { transform: translateY(1px); filter: brightness(0.94); }
 .aero-modal { margin: auto; padding: 0; border: 0; background: transparent; color: var(--ink); width: min(440px, 94vw); }
 .aero-modal::backdrop { background: rgb(0 20 50 / 0.45); backdrop-filter: blur(2px); }
 
+/* Yön: formül her dilde soldan sağa; notun her paragrafı kendi yazısının yönünde; boş alan arayüz yönünde. */
+.katex, math-field { direction: ltr; unicode-bidi: isolate; }
+.note-doc :is(p:not(li > p), h1, h2, h3) { unicode-bidi: plaintext; } /* li: madde imi ters kenara kaçıyor */
+input:is([type="date"], [type="time"]) { direction: ltr; }
+[dir="rtl"] :is(input, textarea):placeholder-shown, [dir="rtl"] .note-doc .ProseMirror:has(> .is-editor-empty) { direction: rtl; }
+
 /* Not editörü (Tailwind preflight başlık/liste stillerini sıfırlar) */
 .note-doc .ProseMirror { min-height: 320px; outline: none; white-space: pre-wrap; word-wrap: break-word; font-size: 15px; line-height: 1.6; }
 .note-doc h1 { font-size: 26px; font-weight: 700; margin: 0.6em 0 0.3em; }
 .note-doc h2 { font-size: 21px; font-weight: 700; margin: 0.6em 0 0.3em; }
 .note-doc h3 { font-size: 17px; font-weight: 700; margin: 0.6em 0 0.3em; }
 .note-doc p { margin: 0.35em 0; }
-.note-doc ul { list-style: disc; padding-left: 1.5em; }
-.note-doc ol { list-style: decimal; padding-left: 1.5em; }
-.note-doc blockquote { border-left: 4px solid var(--accent); padding-left: 0.8em; color: var(--ink-soft); }
-.note-doc pre { background: #0c1c33; color: #dff2ff; padding: 10px 12px; border-radius: 4px; overflow-x: auto; font-size: 13px; }
+.note-doc ul { list-style: disc; padding-inline-start: 1.5em; }
+.note-doc ol { list-style: decimal; padding-inline-start: 1.5em; }
+.note-doc blockquote { border-inline-start: 4px solid var(--accent); padding-inline-start: 0.8em; color: var(--ink-soft); }
+.note-doc pre { direction: ltr; text-align: left; background: #0c1c33; color: #dff2ff; padding: 10px 12px; border-radius: 4px; overflow-x: auto; font-size: 13px; }
 .note-doc code { font-family: "DejaVu Sans Mono", monospace; }
 .note-doc hr { border-color: var(--line); margin: 1em 0; }
 .note-doc mark { background: #ffe761; color: #1c1c1c; border-radius: 2px; }
 .note-doc .tableWrapper { overflow-x: auto; }
 .note-doc table { border-collapse: collapse; width: 100%; table-layout: fixed; margin: 0.6em 0; }
 .note-doc td, .note-doc th { border: 1px solid var(--line); padding: 3px 6px; vertical-align: top; }
-.note-doc th { background: var(--stripe); text-align: left; }
+.note-doc th { background: var(--stripe); text-align: start; }
 .note-doc .selectedCell { background: rgb(80 160 255 / 0.25); }
-.note-doc p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: var(--ink-soft); opacity: 0.7; }
+.note-doc p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: inline-start; height: 0; pointer-events: none; color: var(--ink-soft); opacity: 0.7; }
 .note-doc .math-node { cursor: pointer; border-radius: 3px; }
 .note-doc .math-node:hover { background: var(--stripe); }
 .note-doc div.math-node { display: block; overflow-x: auto; }
@@ -189,11 +210,11 @@ math-field::part(virtual-keyboard-toggle), math-field::part(menu-toggle) { displ
 .reader-split:focus-visible::before { outline: 2px solid #ffd94a; }
 .reader-panel {
   display: flex; flex-direction: column; gap: 6px; flex: 0 0 236px; min-width: 0; padding: 6px; overflow-y: auto;
-  background: var(--pane); border-right: 1px solid var(--line);
+  background: var(--pane); border-inline-end: 1px solid var(--line);
 }
 /* Dar panoda sayfayı daraltmak yerine üstüne açılır. */
 @container (max-width: 600px) {
-  .reader-panel { position: absolute; inset: 0 auto 0 0; z-index: 5; width: 236px; box-shadow: 6px 0 16px rgb(0 25 60 / 0.4); backdrop-filter: blur(10px); }
+  .reader-panel { position: absolute; inset-block: 0; inset-inline-start: 0; z-index: 5; width: 236px; box-shadow: 0 0 16px rgb(0 25 60 / 0.4); backdrop-filter: blur(10px); }
 }
 
 /* PDF sayfası. isolation: vurgunun çarpma karışımı yalnız sayfa içinde kalsın. */
@@ -316,19 +337,20 @@ math-field::part(virtual-keyboard-toggle), math-field::part(menu-toggle) { displ
 }
 .card-text > span { margin: auto; min-width: 0; }
 .paper-physics-chalkboard .card-text { font-family: "Comic Sans MS", "Segoe Print", var(--font-serif); }
-.paper-pastel-card .card-side { background: #fff; border-radius: 0 999px 999px 0; padding: 2px 12px; left: 0; }
+.paper-pastel-card .card-side { background: #fff; border-start-end-radius: 999px; border-end-end-radius: 999px; padding: 2px 12px; inset-inline-start: 0; }
 .card-corner, .card-side, .card-formula { position: absolute; z-index: 1; font-size: 12px; opacity: 0.75; pointer-events: none; }
-.card-corner { top: 10px; right: 14px; font-family: var(--font-serif); font-style: italic; }
-.card-side { top: 10px; left: 14px; text-transform: uppercase; letter-spacing: 0.1em; }
-.card-formula { bottom: 12px; left: 16px; font-family: var(--font-serif); font-style: italic; }
+.card-corner { top: 10px; inset-inline-end: 14px; font-family: var(--font-serif); font-style: italic; }
+.card-side { top: 10px; inset-inline-start: 14px; text-transform: uppercase; letter-spacing: 0.1em; }
+.card-formula { bottom: 12px; inset-inline-start: 16px; direction: ltr; font-family: var(--font-serif); font-style: italic; }
 .card-speak {
-  position: absolute; z-index: 1; right: 12px; bottom: 12px; padding: 4px 12px; font-size: 13px; font-weight: 700;
+  position: absolute; z-index: 1; inset-inline-end: 12px; bottom: 12px; padding: 4px 12px; font-size: 13px; font-weight: 700;
   border-radius: 999px; border: 1px solid currentColor; background: rgb(128 128 128 / 0.16);
 }
 .gel-rate { color: #fff; border-color: rgb(0 0 0 / 0.3); text-shadow: 0 1px 2px rgb(0 0 0 / 0.55); box-shadow: 0 3px 9px rgb(0 20 50 / 0.35), inset 0 -3px 7px rgb(255 255 255 / 0.35); }
 @media (prefers-reduced-motion: reduce) { .card-flip { transition: none; } }
 
 /* Dr. Photon */
+.book-title { letter-spacing: 0.5px; }
 .photon-breathe { animation: photon-breathe 3.8s ease-in-out infinite; transform-origin: 181px 334px; }
 .photon-hop { animation: photon-hop 0.55s ease-in-out 3; transform-origin: 181px 334px; }
 .photon-spark path { animation: photon-spark 2.8s ease-in-out infinite; }

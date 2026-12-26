@@ -123,7 +123,7 @@ export default function NoteEditor({ page, onSaved, compact = false }: Props) {
     content: parseDoc(page.content_json),
     injectCSS: false, // CSP; gerekli ProseMirror stilleri index.css içinde
     shouldRerenderOnTransaction: true,
-    editorProps: { attributes: { "aria-label": t("notes.content") } },
+    editorProps: { attributes: { "aria-label": t("notes.content"), dir: "auto" } },
     onUpdate: ({ editor }) => touch({ content: JSON.stringify(editor.getJSON()) }),
   });
 
@@ -162,6 +162,7 @@ export default function NoteEditor({ page, onSaved, compact = false }: Props) {
     <>
       <div className="flex items-center gap-2">
         <input
+          dir="auto"
           className={`aero-field flex-1 font-bold ${compact ? "py-0.5! text-sm!" : "text-lg!"}`}
           aria-label={t("notes.pageTitle")}
           value={title}

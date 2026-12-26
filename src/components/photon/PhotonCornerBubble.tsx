@@ -27,10 +27,10 @@ export default function PhotonCornerBubble({ section, onOpen, onHide }: { sectio
   if (!context) return null;
   const text = headline(context, lang);
   return (
-    <aside aria-label={t("bubble.label")} className="fixed right-4 bottom-3 z-20 flex items-end gap-1">
+    <aside aria-label={t("bubble.label")} className="fixed end-4 bottom-3 z-20 flex items-end gap-1">
       <div className="aero-window max-w-60 px-3! py-2!">
         <div className="flex items-start gap-2">
-          <button type="button" className="text-left text-xs font-bold" onClick={onOpen}>
+          <button type="button" className="text-start text-xs font-bold" onClick={onOpen}>
             {text}
             <span className="mt-1 block text-(--accent) underline">{t("bubble.go")}</span>
           </button>

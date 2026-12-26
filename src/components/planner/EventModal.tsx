@@ -55,7 +55,7 @@ export default function EventModal({ event, day, error, onSave, onDelete, onClos
         <form onSubmit={submit} className="flex flex-col gap-3">
           <label className={label}>
             {t("common.title")}
-            <input className="aero-field" required autoFocus value={title} onChange={(e) => setTitle(e.target.value)} />
+            <input dir="auto" className="aero-field" required autoFocus value={title} onChange={(e) => setTitle(e.target.value)} />
           </label>
           <div className="grid grid-cols-2 gap-2">
             <label className={label}>
@@ -70,7 +70,7 @@ export default function EventModal({ event, day, error, onSave, onDelete, onClos
             </label>
             <label className={label}>
               {t("eventModal.subject")}
-              <input className="aero-field" value={subject} onChange={(e) => setSubject(e.target.value)} />
+              <input dir="auto" className="aero-field" value={subject} onChange={(e) => setSubject(e.target.value)} />
             </label>
             <label className={label}>
               {t("eventModal.start")}
@@ -102,7 +102,7 @@ export default function EventModal({ event, day, error, onSave, onDelete, onClos
           </div>
           <label className={label}>
             {t("eventModal.note")}
-            <textarea className="aero-field" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
+            <textarea dir="auto" className="aero-field" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </label>
           <p className="text-xs text-(--ink-soft)">
             {t("eventModal.todoInfo")}
@@ -115,7 +115,7 @@ export default function EventModal({ event, day, error, onSave, onDelete, onClos
           )}
           <div className="flex items-center gap-2">
             {event && <DeleteButton label={event.title} onConfirm={onDelete} />}
-            <AeroButton variant="white" className="ml-auto" onClick={onClose}>
+            <AeroButton variant="white" className="ms-auto" onClick={onClose}>
               {t("common.cancel")}
             </AeroButton>
             <AeroButton type="submit" variant="green">

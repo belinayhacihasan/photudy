@@ -35,7 +35,8 @@ export async function speak(text: string, lang: string | null): Promise<string> 
     }
     const synth = window.speechSynthesis;
     if (!synth) return `${translate(getLang(), "tts.noEngine")} ${translateMessage(result.hint ?? "")}`;
-    const base = (v: string) => v.toLowerCase().split(/[-_]/)[0];
+    // Mandarin sesi motora göre "zh-CN" ya da "cmn" adıyla gelir.
+    const base = (v: string) => v.toLowerCase().split(/[-_]/)[0].replace("cmn", "zh");
     // Yalnızca lokal sesler: tarayıcıların uzak (ağ) sesleri kullanılmaz.
     const local = (await loadVoices()).filter((v) => v.localService);
     const voice = lang ? (local.find((v) => v.lang.replace("_", "-") === lang) ?? local.find((v) => base(v.lang) === base(lang))) : local[0];

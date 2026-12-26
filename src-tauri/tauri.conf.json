@@ -19,6 +19,16 @@
     "active": true,
     "targets": "all",
     "category": "Education",
+    "linux": {
+      "deb": {
+        "depends": ["espeak-ng"],
+        "recommends": ["fonts-noto-cjk", "fonts-noto-core"],
+        "files": {
+          "/usr/share/doc/photudy/copyright": "../LICENSE",
+          "/usr/share/doc/photudy/IPADIC-COPYING": "data/IPADIC-COPYING"
+        }
+      }
+    },
     "shortDescription": "Offline-first study desktop app with Dr. Pengino Po Photon",
     "longDescription": "Planner, school bag (PDF books and math notebooks), FSRS flashcards, Pomodoro with focus mode and Dr. Pengino Po Photon. Your data stays on your computer.",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]

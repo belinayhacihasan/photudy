@@ -31,11 +31,11 @@ export default function TimerWindow() {
 
       <label className="flex flex-col gap-1 text-xs font-bold">
         {tx("pomo.label")}
-        <input className="aero-field" placeholder={tx("pomo.labelPh")} maxLength={120} value={t.label} onChange={(e) => setLabel(e.target.value)} />
+        <input dir="auto" className="aero-field" placeholder={tx("pomo.labelPh")} maxLength={120} value={t.label} onChange={(e) => setLabel(e.target.value)} />
       </label>
 
       <div className="gel gel-navy rounded-2xl! py-4 text-center">
-        <time role="timer" className="block font-mono text-7xl font-bold tabular-nums [text-shadow:0_0_18px_rgb(120_220_255/0.9)]">
+        <time role="timer" dir="ltr" className="block font-mono text-7xl font-bold tabular-nums [text-shadow:0_0_18px_rgb(120_220_255/0.9)]">
           {clock(t.remaining)}
         </time>
       </div>

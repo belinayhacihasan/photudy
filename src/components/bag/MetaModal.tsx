@@ -74,11 +74,11 @@ export default function MetaModal({ heading, initial, withFile, withColor, onSav
           )}
           <label className={label}>
             {t("common.title")}
-            <input className="aero-field" required value={meta.title} onChange={(e) => setMeta({ ...meta, title: e.target.value })} />
+            <input dir="auto" className="aero-field" required value={meta.title} onChange={(e) => setMeta({ ...meta, title: e.target.value })} />
           </label>
           <label className={label}>
             {t("bag.courseTag")}
-            <input className="aero-field" placeholder={t("bag.courseTagPh")} value={meta.subject} onChange={(e) => setMeta({ ...meta, subject: e.target.value })} />
+            <input dir="auto" className="aero-field" placeholder={t("bag.courseTagPh")} value={meta.subject} onChange={(e) => setMeta({ ...meta, subject: e.target.value })} />
           </label>
           {withColor && (
             <label className="flex items-center gap-2 text-xs font-bold">

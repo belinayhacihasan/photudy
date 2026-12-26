@@ -566,6 +566,12 @@ function pdfStore<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) =
   });
 }
 
+async function mockPdfBytes(id: number) {
+  const bytes = await pdfStore<Uint8Array | undefined>("readonly", (st) => st.get(id));
+  if (!bytes) throw new Error("PDF bulunamadı");
+  return bytes;
+}
+
 async function mockImportPdf(title: string, subject: string, filename: string, bytes: Uint8Array, totalPages: number) {
   const clean = cleanTitle(title);
   if (!new TextDecoder("latin1").decode(bytes.subarray(0, 1024)).includes("%PDF-")) throw new Error("Dosya geçerli bir PDF değil");
@@ -1337,12 +1343,13 @@ export const ipc = {
           headers: { "x-book": encodeURIComponent(JSON.stringify({ title, subject, filename, totalPages })) },
         })
       : mockImportPdf(title, subject, filename, bytes, totalPages),
-  readBookPdf: async (id: number): Promise<Uint8Array> => {
-    if (isDesktop) return new Uint8Array(await invoke<ArrayBuffer>("read_book_pdf", { id }));
-    const bytes = await pdfStore<Uint8Array | undefined>("readonly", (st) => st.get(id));
-    if (!bytes) throw new Error("PDF bulunamadı");
-    return bytes;
-  },
+  bookPdfSize: async (id: number): Promise<number> =>
+    isDesktop ? invoke<number>("book_pdf_size", { id }) : (await mockPdfBytes(id)).length,
+  /** `[begin, end)`; Rust çağrı başına en çok 8 MB verir. */
+  readBookPdfRange: async (id: number, begin: number, end: number): Promise<Uint8Array> =>
+    isDesktop
+      ? new Uint8Array(await invoke<ArrayBuffer>("read_book_pdf_range", { id, begin, end }))
+      : (await mockPdfBytes(id)).slice(begin, end),
   updateBookMeta: (id: number, title: string, subject: string) =>
     call<Book>("update_book_meta", { id, title, subject }, () =>
       write((s) => Object.assign(find(s.books, id), { title: cleanTitle(title), subject: blankToNull(subject) })),
@@ -1414,7 +1421,7 @@ export const ipc = {
   listNotebooks: () =>
     call<Notebook[]>("list_notebooks", {}, () => {
       const s = read();
-      return s.notebooks.map((n) => withCount(s, n)).sort((a, b) => a.title.localeCompare(b.title, "tr") || a.id - b.id);
+      return s.notebooks.map((n) => withCount(s, n)).sort((a, b) => a.title.localeCompare(b.title) || a.id - b.id);
     }),
   createNotebook: (title: string, subject: string, color: string) =>
     call<Notebook>("create_notebook", { title, subject, color }, () =>

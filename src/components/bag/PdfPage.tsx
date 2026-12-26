@@ -224,7 +224,7 @@ export default function PdfPage({ doc, page, zoom, onZoomPct, tool, onTool, mark
 
   return (
     <div className="relative min-w-0 flex-1">
-      <div ref={scroller} className="pdf-scroll absolute inset-0 overflow-x-auto overflow-y-scroll p-1.5">
+      <div ref={scroller} dir="ltr" className="pdf-scroll absolute inset-0 overflow-x-auto overflow-y-scroll p-1.5">
         <div
           ref={box}
           className="pdf-page"

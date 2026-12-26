@@ -2358,6 +2358,7 @@ name = "photudy"
 version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
+ "flate2",
  "libc",
  "percent-encoding",
  "rusqlite",

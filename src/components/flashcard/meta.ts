@@ -11,6 +11,12 @@ export const LANGUAGES: [code: string, flag: string][] = [
   ["fr-FR", "🇫🇷"],
   ["es-ES", "🇪🇸"],
   ["ja-JP", "🇯🇵"],
+  ["zh-CN", "🇨🇳"],
+  ["hi-IN", "🇮🇳"],
+  ["ar", "🇸🇦"],
+  ["pt-BR", "🇧🇷"],
+  ["ru-RU", "🇷🇺"],
+  ["sv-SE", "🇸🇪"],
 ];
 
 export const languageName = (code: string) => new Intl.DisplayNames(getLocale(), { type: "language" }).of(code.split("-")[0]) ?? code;
@@ -48,7 +54,7 @@ export function parseBulk(text: string) {
   const bad: number[] = [];
   text.split("\n").forEach((line, i) => {
     if (!line.trim()) return;
-    const at = line.includes("\t") ? line.indexOf("\t") : line.indexOf(";");
+    const at = line.includes("\t") ? line.indexOf("\t") : line.search(/[;；؛]/);
     const front = line.slice(0, at).trim();
     const back = line.slice(at + 1).trim();
     if (at < 0 || !front || !back) bad.push(i + 1);

@@ -11,23 +11,27 @@ import DeleteButton from "../planner/DeleteButton";
 import MetaModal, { type Meta } from "./MetaModal";
 import { openPdf } from "./pdf";
 import PdfReader from "./PdfReader";
+import { fold } from "../../lib/text";
 
 const small = "px-3! py-1! text-xs!";
-const fold = (v: string) => v.replace(/[İIı]/g, "i").toLowerCase();
 /** Aynı ders hep aynı kapak rengini alır. */
 const hue = (text: string) => [...text].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 200);
 
 async function importBook({ title, subject, file }: Meta) {
   if (!file) throw new Error(translate(getLang(), "bag.choosePdf"));
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  // Sayfa sayısı + bozuk/şifreli PDF kontrolü (kopya: worker tamponu devralır).
-  const task = openPdf(bytes.slice());
+  // Sayfa sayısı + bozuk/şifreli PDF kontrolü, dosyanın yalnız gereken parçalarıyla.
+  let task: ReturnType<typeof openPdf> | undefined;
+  let numPages: number;
   try {
-    const { numPages } = await task.promise;
-    await ipc.importBookPdf(title, subject, file.name, bytes, numPages);
+    numPages = await new Promise<number>((resolve, reject) => {
+      task = openPdf(file.size, async (begin, end) => new Uint8Array(await file.slice(begin, end).arrayBuffer()), reject);
+      task.promise.then((pdf) => resolve(pdf.numPages), reject);
+    });
   } finally {
-    await task.destroy();
+    await task?.destroy();
   }
+  // Tam kopya ancak worker kapandıktan sonra belleğe alınır.
+  await ipc.importBookPdf(title, subject, file.name, new Uint8Array(await file.arrayBuffer()), numPages);
 }
 
 /** `onReading`: kitap açıkken okuma görünümü üst bar altındaki tüm alanı alır. */
@@ -65,7 +69,7 @@ export default function BooksSection({ onReading }: { onReading: (on: boolean) =
         <AeroButton variant="green" onClick={() => setModal("new")}>
           {t("bag.addBook")}
         </AeroButton>
-        <input className="aero-field ml-auto w-60" type="search" aria-label={t("bag.searchBook")} placeholder={t("bag.searchBookPh")} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input dir="auto" className="aero-field ms-auto w-60" type="search" aria-label={t("bag.searchBook")} placeholder={t("bag.searchBookPh")} value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
 
       <div role="group" aria-label={t("bag.courseFilter")} className="flex flex-wrap gap-1.5">
@@ -100,12 +104,12 @@ export default function BooksSection({ onReading }: { onReading: (on: boolean) =
                 type="button"
                 aria-label={t("bag.readNamed", { name: book.title })}
                 onClick={() => setReading(book)}
-                className="grid h-32 place-items-center rounded border-l-8 border-black/25 px-2 text-center text-white [text-shadow:0_1px_2px_#000]"
+                className="grid h-32 place-items-center rounded border-s-8 border-black/25 px-2 text-center text-white [text-shadow:0_1px_2px_#000]"
                 style={{ background: `linear-gradient(160deg, hsl(${hue(book.subject ?? book.title)} 70% 58%), hsl(${hue(book.subject ?? book.title)} 70% 32%))` }}
               >
                 <BookOpen aria-hidden />
-                <span className="line-clamp-2 text-sm font-bold break-all">{book.title}</span>
-                <span className="text-[11px]">{book.subject}</span>
+                <span dir="auto" className="line-clamp-2 text-sm font-bold break-all">{book.title}</span>
+                <span dir="auto" className="text-[11px]">{book.subject}</span>
               </button>
               <AeroProgressBar
                 label={t("bag.readProgress", { name: book.title })}

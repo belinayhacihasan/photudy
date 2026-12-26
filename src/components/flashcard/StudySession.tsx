@@ -1,5 +1,5 @@
 import { translateMessage } from "../../lib/errors";
-import { getLocale, useI18n } from "../../lib/i18n";
+import { getTag, useI18n } from "../../lib/i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AUTO_TTS_KEY, ipc, type Deck, type Rating, type StudyCard as Item } from "../../lib/ipc";
 import AeroButton from "../aero/AeroButton";
@@ -63,7 +63,7 @@ export default function StudySession({ deck, free, onBack, onFree }: Props) {
       if (!item) return;
       const { card } = item;
       // Arka yüz genellikle çeviri: dili belirtilmemişse deck dili (ön yüzün) değil arayüz dili.
-      const lang = side === "front" ? (card.front_lang ?? deck.language_code) : (card.back_lang ?? getLocale());
+      const lang = side === "front" ? (card.front_lang ?? deck.language_code) : (card.back_lang ?? getTag());
       void speak(card[side], lang).then(setNote);
     },
     [item, deck.language_code],
@@ -149,7 +149,9 @@ export default function StudySession({ deck, free, onBack, onFree }: Props) {
             <AeroProgressBar value={total ? (index / total) * 100 : 0} label={t("study.progress")} />
           </div>
           <span className="text-xs font-bold">
-            {Math.min(index, total)} / {total}
+            <bdi dir="ltr">
+              {Math.min(index, total)} / {total}
+            </bdi>
             {free && ` · ${t("study.freeTag")}`}
           </span>
           <label className="flex items-center gap-1 text-xs font-bold">

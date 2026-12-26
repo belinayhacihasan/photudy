@@ -9,6 +9,7 @@ import { clamp, useAnnotations } from "./annotations";
 import NotePane from "./NotePane";
 import { openPdf } from "./pdf";
 import PdfPage, { COLORS, type Tool } from "./PdfPage";
+import { fold } from "../../lib/text";
 
 interface Mark {
   page: number;
@@ -17,7 +18,6 @@ interface Mark {
 
 const small = "px-3! py-1! text-xs!";
 const iconButton = "shrink-0 px-2! py-1! text-xs! @max-[480px]:px-1!";
-const fold = (v: string) => v.replace(/[İIı]/g, "i").toLowerCase();
 /** Ok tuşu ve harfler bunların içinde yazıya aittir; sayfa çevirmez, not açmaz. */
 const TYPING = "input, textarea, select, math-field, dialog, [contenteditable=true], [role=separator]";
 const ZOOM = { step: 25, min: 25, max: 300 };
@@ -31,9 +31,9 @@ function parseMarks(json: string): Mark[] {
   }
 }
 
-/** Okuma görünümü: solda kitap, sağda defter. */
+/** Okuma görünümü: her dilde solda kitap, sağda defter; panoların içi arayüz yönündedir. */
 export default function PdfReader({ book, onClose }: { book: Book; onClose: () => void }) {
-  const { t } = useI18n();
+  const { t, dir } = useI18n();
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [page, setPage] = useState(book.last_page);
   const [pageInput, setPageInput] = useState(String(book.last_page));
@@ -75,10 +75,10 @@ export default function PdfReader({ book, onClose }: { book: Book; onClose: () =
     let stale = false;
     let task: ReturnType<typeof openPdf> | undefined;
     ipc
-      .readBookPdf(book.id)
-      .then(async (bytes) => {
+      .bookPdfSize(book.id)
+      .then(async (size) => {
         if (stale) return;
-        task = openPdf(bytes);
+        task = openPdf(size, (begin, end) => ipc.readBookPdfRange(book.id, begin, end), (e) => !stale && fail(e));
         const pdf = await task.promise;
         if (stale) return;
         const start = Math.min(pdf.numPages, Math.max(1, book.last_page));
@@ -119,8 +119,9 @@ export default function PdfReader({ book, onClose }: { book: Book; onClose: () =
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || (e.target instanceof Element && e.target.closest(TYPING))) return;
-      if (e.key === "ArrowRight") go(page + 1);
-      if (e.key === "ArrowLeft") go(page - 1);
+      // Ok, ekrandaki ileri/geri düğmesinin baktığı yöne çevirir.
+      if (e.key === (dir === "rtl" ? "ArrowLeft" : "ArrowRight")) go(page + 1);
+      if (e.key === (dir === "rtl" ? "ArrowRight" : "ArrowLeft")) go(page - 1);
       if (e.key === "n" || e.key === "N") setTool("note");
       if (e.key === "Escape") {
         setTool("text");
@@ -177,23 +178,25 @@ export default function PdfReader({ book, onClose }: { book: Book; onClose: () =
   const listed = marks.items.filter((a) => a.kind === "highlight" || a.text.trim()).sort((a, b) => a.page - b.page || top(a.key) - top(b.key));
   const toggle = (on: boolean) => ({ variant: on ? ("blue" as const) : ("white" as const), "aria-pressed": on });
 
+  const flip = dir === "rtl" ? "-scale-x-100" : "";
   const heading = "mb-1 flex items-center gap-1 text-xs font-bold text-(--accent)";
 
   return (
-    <div ref={layout} className="grid h-full" style={{ gridTemplateColumns: `minmax(400px, ${split}fr) 10px minmax(400px, ${100 - split}fr)`, gridTemplateRows: "minmax(0, 1fr)" }}>
-      <section aria-label={book.title} className="aero-window @container">
+    <div ref={layout} dir="ltr" className="grid h-full" style={{ gridTemplateColumns: `minmax(400px, ${split}fr) 10px minmax(400px, ${100 - split}fr)`, gridTemplateRows: "minmax(0, 1fr)" }}>
+      <section aria-label={book.title} dir={dir} className="aero-window @container">
         {/* Düğmeye basınca odak defterde kalsın: yazarken sayfa çevrilebilir. */}
         <header className="aero-title reader-title" onMouseDown={(e) => !(e.target instanceof HTMLInputElement) && e.preventDefault()}>
           <AeroButton variant="white" className={iconButton} aria-label={t("reader.library")} title={t("reader.library")} onClick={onClose}>
-            <ArrowLeft size={15} aria-hidden />
+            <ArrowLeft size={15} aria-hidden className={flip} />
           </AeroButton>
-          <h2 className="min-w-0 flex-1 truncate" title={book.title}>
+          <h2 dir="auto" className="min-w-0 flex-1 truncate" title={book.title}>
             {book.title}
           </h2>
           <AeroButton variant="blue" className={iconButton} aria-label={t("reader.prevPage")} title={t("reader.prevPage")} disabled={!doc || page <= 1} onClick={() => go(page - 1)}>
-            <ChevronLeft size={15} aria-hidden />
+            <ChevronLeft size={15} aria-hidden className={flip} />
           </AeroButton>
           <form
+            dir="ltr"
             onSubmit={(e) => {
               e.preventDefault();
               go(Number(pageInput));
@@ -211,7 +214,7 @@ export default function PdfReader({ book, onClose }: { book: Book; onClose: () =
             / {total}
           </form>
           <AeroButton variant="blue" className={iconButton} aria-label={t("reader.nextPage")} title={t("reader.nextPage")} disabled={!doc || page >= total} onClick={() => go(page + 1)}>
-            <ChevronRight size={15} aria-hidden />
+            <ChevronRight size={15} aria-hidden className={flip} />
           </AeroButton>
           <span className="w-1 shrink-0 @max-[480px]:hidden" />
           <AeroButton
@@ -245,7 +248,7 @@ export default function PdfReader({ book, onClose }: { book: Book; onClose: () =
             <StickyNote size={15} aria-hidden />
           </AeroButton>
           <AeroButton {...toggle(panel)} className={iconButton} aria-label={t("reader.panel")} title={t("reader.panel")} onClick={() => setPanel(!panel)}>
-            <PanelLeft size={15} aria-hidden />
+            <PanelLeft size={15} aria-hidden className={flip} />
           </AeroButton>
         </header>
         <div role="progressbar" aria-label={t("reader.progress")} aria-valuenow={Math.round((page / total) * 100)} aria-valuemin={0} aria-valuemax={100} className="aero-track h-1.5! shrink-0 rounded-none! border-x-0!">
@@ -261,7 +264,7 @@ export default function PdfReader({ book, onClose }: { book: Book; onClose: () =
           {panel && (
             <aside aria-label={t("reader.panel")} className="reader-panel">
               <form onSubmit={(e) => void runSearch(e)} className="flex gap-1">
-                <input className="aero-field flex-1" type="search" aria-label={t("reader.searchPdf")} placeholder={t("reader.searchPdfPh")} value={query} onChange={(e) => setQuery(e.target.value)} />
+                <input dir="auto" className="aero-field flex-1" type="search" aria-label={t("reader.searchPdf")} placeholder={t("reader.searchPdfPh")} value={query} onChange={(e) => setQuery(e.target.value)} />
                 <AeroButton type="submit" variant="white" className={iconButton} aria-label={t("reader.search")} title={t("reader.search")} disabled={!doc}>
                   <Search size={14} aria-hidden />
                 </AeroButton>
@@ -288,7 +291,7 @@ export default function PdfReader({ book, onClose }: { book: Book; onClose: () =
                   <Bookmark size={13} aria-hidden /> {t("reader.bookmarks")}
                 </h3>
                 <form onSubmit={addBookmark} className="flex gap-1">
-                  <input className="aero-field flex-1" aria-label={t("reader.bookmarkLabel")} placeholder={t("reader.bookmarkPh", { page })} value={markLabel} onChange={(e) => setMarkLabel(e.target.value)} />
+                  <input dir="auto" className="aero-field flex-1" aria-label={t("reader.bookmarkLabel")} placeholder={t("reader.bookmarkPh", { page })} value={markLabel} onChange={(e) => setMarkLabel(e.target.value)} />
                   <AeroButton type="submit" variant="green" className={small} aria-label={t("reader.addBookmark")}>
                     +
                   </AeroButton>
@@ -296,8 +299,8 @@ export default function PdfReader({ book, onClose }: { book: Book; onClose: () =
                 <ul className="mt-1 space-y-1">
                   {bookmarks.map((mark, i) => (
                     <li key={i} className="flex items-center gap-1 text-xs">
-                      <button type="button" className="min-w-0 flex-1 truncate text-left underline" onClick={() => go(mark.page)}>
-                        {t("reader.pageShort", { page: mark.page })} · {mark.label}
+                      <button type="button" className="min-w-0 flex-1 truncate text-start underline" onClick={() => go(mark.page)}>
+                        {t("reader.pageShort", { page: mark.page })} · <bdi>{mark.label}</bdi>
                       </button>
                       <button type="button" className="font-bold text-red-600" aria-label={t("reader.deleteBookmark", { name: mark.label })} onClick={() => saveBookmarks(bookmarks.filter((_, k) => k !== i))}>
                         ×
@@ -317,7 +320,7 @@ export default function PdfReader({ book, onClose }: { book: Book; onClose: () =
                       <button
                         type="button"
                         aria-pressed={a.key === active}
-                        className="flex w-full items-start gap-1.5 rounded px-1 py-0.5 text-left text-xs hover:bg-(--stripe) aria-pressed:bg-(--stripe)"
+                        className="flex w-full items-start gap-1.5 rounded px-1 py-0.5 text-start text-xs hover:bg-(--stripe) aria-pressed:bg-(--stripe)"
                         onClick={() => {
                           go(a.page);
                           setActive(a.key);

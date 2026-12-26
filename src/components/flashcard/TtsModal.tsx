@@ -13,7 +13,13 @@ const SAMPLES: Record<string, string> = {
   "tr-TR": "su",
   "fr-FR": "l'eau",
   "es-ES": "el agua",
-  "ja-JP": "みず",
+  "ja-JP": "水",
+  "zh-CN": "水",
+  "hi-IN": "पानी",
+  "ar": "ماء",
+  "pt-BR": "a água",
+  "ru-RU": "вода",
+  "sv-SE": "vattnet",
 };
 
 export default function TtsModal({ onClose }: { onClose: () => void }) {
@@ -41,7 +47,7 @@ export default function TtsModal({ onClose }: { onClose: () => void }) {
           <dt className="font-bold">espeak</dt>
           <dd className="break-all">{status?.espeak_path ? `✅ ${status.espeak_path}` : `❌ ${t("tts.notFound")}`}</dd>
           <dt className="font-bold">{t("tts.modelFolder")}</dt>
-          <dd className="break-all">{status?.models_dir || t("tts.desktopOnly")}</dd>
+          <dd className="break-all">{status?.models_dir ? <bdi dir="ltr">{status.models_dir}</bdi> : t("tts.desktopOnly")}</dd>
         </dl>
         <section>
           <h3 className="mb-1 font-bold">{t("tts.models")}</h3>
@@ -86,7 +92,7 @@ export default function TtsModal({ onClose }: { onClose: () => void }) {
               <option key={code}>{code}</option>
             ))}
           </select>
-          <input className="aero-field flex-1" aria-label={t("tts.testText")} value={text} onChange={(e) => setText(e.target.value)} />
+          <input dir="auto" className="aero-field flex-1" aria-label={t("tts.testText")} value={text} onChange={(e) => setText(e.target.value)} />
           <AeroButton className="px-3! py-1! text-xs!" disabled={!text.trim()} onClick={() => void speak(text, lang).then(setNote)}>
             {t("common.listen")}
           </AeroButton>

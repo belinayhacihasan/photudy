@@ -55,7 +55,7 @@ export default function FocusBox() {
         <ul role="status" className="flex flex-col gap-1 font-bold">
           <li>{t("focus.dndLine", { state: focus.dnd_active ? t("focus.activeWith", { detail: translateMessage(focus.dnd_engine ?? "") }) : t("focus.off") })}</li>
           <li>
-            Proxy: {focus.proxy_address ? t("focus.blocked", { address: translateMessage(focus.proxy_address), count: focus.blocked_count }) : t("focus.off")}
+            {t("focus.proxyLine", { state: focus.proxy_address ? t("focus.blocked", { address: translateMessage(focus.proxy_address), count: focus.blocked_count }) : t("focus.off") })}
             {focus.proxy_address && !focus.system_proxy_applied && t("focus.notApplied")}
           </li>
           <li>{t("focus.guardLine", { state: focus.app_guard ? t("focus.activeWith", { detail: t(focus.app_policy === "pause" ? "focus.pauseShort" : "focus.warnShort") }) : t("focus.off") })}</li>

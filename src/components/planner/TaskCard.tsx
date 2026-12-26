@@ -62,7 +62,7 @@ export default function TaskCard({ task, canUp, canDown, onMove, onToggle, onEdi
           onChange={(e) => onToggle(e.target.checked)}
         />
         <div className="min-w-0 flex-1">
-          <p className={`text-sm font-bold break-words ${task.completed ? "line-through opacity-70" : ""}`}>{task.title}</p>
+          <p dir="auto" className={`text-sm font-bold break-words ${task.completed ? "line-through opacity-70" : ""}`}>{task.title}</p>
           {task.event_type && (
             <p className="mt-0.5 flex flex-wrap items-center gap-1 text-xs font-bold break-words text-(--ink-soft)">
               <CalendarDays size={13} aria-hidden style={{ color: EVENT_META[task.event_type].color }} />
@@ -70,7 +70,7 @@ export default function TaskCard({ task, canUp, canDown, onMove, onToggle, onEdi
             </p>
           )}
           {task.completed_at && <p className="text-xs font-bold text-green-600">✔ {formatStamp(task.completed_at)}</p>}
-          {task.progress_note && !panel && <p className="text-xs break-words text-(--ink-soft)">📝 {task.progress_note}</p>}
+          {task.progress_note && !panel && <p dir="auto" className="text-xs break-words text-(--ink-soft)">📝 {task.progress_note}</p>}
         </div>
         <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold text-white ${badge}`}>{t(`priority.${task.priority}`)}</span>
       </div>
@@ -91,7 +91,7 @@ export default function TaskCard({ task, canUp, canDown, onMove, onToggle, onEdi
         <AeroButton variant={panel ? "blue" : "white"} className={small} aria-expanded={panel} onClick={() => setPanel(!panel)}>
           {t("planner.progress", { pct: task.progress_pct })}
         </AeroButton>
-        <span className="ml-auto flex gap-1">
+        <span className="ms-auto flex gap-1">
           <AeroButton variant="white" className={small} aria-expanded={editing} onClick={startEdit}>
             {t("common.edit")}
           </AeroButton>
@@ -101,7 +101,7 @@ export default function TaskCard({ task, canUp, canDown, onMove, onToggle, onEdi
 
       {editing && (
         <form onSubmit={(e) => void submitEdit(e)} className="mt-2 flex flex-wrap gap-1.5">
-          <input className="aero-field w-full" aria-label={t("common.title")} required value={title} onChange={(e) => setTitle(e.target.value)} />
+          <input dir="auto" className="aero-field w-full" aria-label={t("common.title")} required value={title} onChange={(e) => setTitle(e.target.value)} />
           <select className="aero-field" aria-label={t("planner.priority")} value={priority} onChange={(e) => setPriority(Number(e.target.value) as Priority)}>
             {PRIORITIES.map((p) => (
               <option key={p} value={p}>
@@ -128,6 +128,7 @@ export default function TaskCard({ task, canUp, canDown, onMove, onToggle, onEdi
             ))}
           </div>
           <textarea
+            dir="auto"
             className="aero-field"
             rows={2}
             aria-label={t("planner.note")}

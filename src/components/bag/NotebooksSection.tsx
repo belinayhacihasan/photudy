@@ -57,10 +57,10 @@ export default function NotebooksSection() {
                 type="button"
                 aria-pressed={n.id === notebook?.id}
                 onClick={() => setNotebookId(n.id)}
-                className={`aero-inset w-full border-l-8! px-2 py-1 text-left ${n.id === notebook?.id ? "ring-2 ring-sky-500" : ""}`}
-                style={{ borderLeftColor: n.color ?? undefined }}
+                className={`aero-inset w-full border-s-8! px-2 py-1 text-start ${n.id === notebook?.id ? "ring-2 ring-sky-500" : ""}`}
+                style={{ borderInlineStartColor: n.color ?? undefined }}
               >
-                <span className="block text-sm font-bold break-words">{n.title}</span>
+                <span dir="auto" className="block text-sm font-bold break-words">{n.title}</span>
                 <span className="block text-xs text-(--ink-soft)">{[n.subject, t("notes.pageCount", { n: n.page_count })].filter(Boolean).join(" · ")}</span>
               </button>
             </li>
@@ -83,9 +83,10 @@ export default function NotebooksSection() {
                 <li key={p.id} className="flex items-center gap-1">
                   <button
                     type="button"
+                    dir="auto"
                     aria-pressed={p.id === page?.id}
                     onClick={() => setPageId(p.id)}
-                    className={`aero-inset min-w-0 flex-1 truncate px-2 py-1 text-left text-sm ${p.id === page?.id ? "font-bold ring-2 ring-sky-500" : ""}`}
+                    className={`aero-inset min-w-0 flex-1 truncate px-2 py-1 text-start text-sm ${p.id === page?.id ? "font-bold ring-2 ring-sky-500" : ""}`}
                   >
                     {p.title}
                   </button>

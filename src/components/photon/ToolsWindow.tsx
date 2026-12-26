@@ -1,9 +1,7 @@
 import { useI18n } from "../../lib/i18n";
 import { Wrench } from "lucide-react";
 import { useState } from "react";
-import { ANECDOTES } from "../../features/photon/anecdotes";
-import { MOODS, type MoodId } from "../../features/photon/moods";
-import { TACTICS } from "../../features/photon/tactics";
+import { anecdotes, moods, tactics, type MoodId } from "../../features/photon/content";
 import AeroButton from "../aero/AeroButton";
 import AeroWindow from "../aero/AeroWindow";
 
@@ -27,7 +25,7 @@ interface Props {
 export default function ToolsWindow({ tab, onTab, current, onMood, onDone, className = "" }: Props) {
   const [open, setOpen] = useState<string | null>(null);
   const { t, lang } = useI18n();
-  const mood = MOODS[lang].find((m) => m.id === current?.moodId);
+  const mood = moods(lang).find((m) => m.id === current?.moodId);
   const reply = mood && current && mood.replies[current.reply];
   return (
     <AeroWindow title={t("tools.title")} icon={<Wrench size={15} aria-hidden />} className={className} bodyClassName="flex flex-col gap-2 overflow-hidden p-2">
@@ -43,7 +41,7 @@ export default function ToolsWindow({ tab, onTab, current, onMood, onDone, class
           <>
             <p className="text-xs text-(--ink-soft)">{t("tools.how")}</p>
             <div className="flex flex-wrap gap-1.5">
-              {MOODS[lang].map((m) => (
+              {moods(lang).map((m) => (
                 <AeroButton key={m.id} variant={current?.moodId === m.id ? "blue" : "white"} className="px-3! py-1! text-xs!" onClick={() => onMood(m.id)}>
                   <span aria-hidden>{m.icon} </span>
                   {m.label}
@@ -70,15 +68,15 @@ export default function ToolsWindow({ tab, onTab, current, onMood, onDone, class
           </>
         )}
         {tab === "tactics" &&
-          TACTICS[lang].map((tactic) => (
+          tactics(lang).map((tactic) => (
             <article key={tactic.id} className="aero-inset p-2 text-sm">
-              <button type="button" className="w-full text-left font-bold" aria-expanded={open === tactic.id} onClick={() => setOpen(open === tactic.id ? null : tactic.id)}>
+              <button type="button" className="w-full text-start font-bold" aria-expanded={open === tactic.id} onClick={() => setOpen(open === tactic.id ? null : tactic.id)}>
                 <span aria-hidden>{tactic.icon} </span>
                 {tactic.title}
               </button>
               <p className="text-xs text-(--ink-soft)">{tactic.why}</p>
               {open === tactic.id && (
-                <ol className="mt-1 list-decimal space-y-0.5 pl-5">
+                <ol className="mt-1 list-decimal space-y-0.5 ps-5">
                   {tactic.steps.map((s) => (
                     <li key={s}>{s}</li>
                   ))}
@@ -89,7 +87,7 @@ export default function ToolsWindow({ tab, onTab, current, onMood, onDone, class
         {tab === "stories" && (
           <>
             <p className="text-xs text-(--ink-soft)">{t("tools.fiction")}</p>
-            {ANECDOTES[lang].map((a) => (
+            {anecdotes(lang).map((a) => (
               <article key={a.id} className="aero-inset space-y-1 p-2 text-sm">
                 <h3 className="font-bold">
                   {a.who} · {a.title}

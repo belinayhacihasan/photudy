@@ -51,12 +51,12 @@ export default function TasksWindow({ date, onDate, calendarRev }: Props) {
         <AeroButton variant="white" className="px-3! py-1! text-xs!" aria-label={t("planner.nextDay")} onClick={() => onDate(addDays(date, 1))}>
           ›
         </AeroButton>
-        <input type="date" className="aero-field ml-auto" aria-label={t("planner.taskDay")} value={date} onChange={(e) => e.target.value && onDate(e.target.value)} />
+        <input type="date" className="aero-field ms-auto" aria-label={t("planner.taskDay")} value={date} onChange={(e) => e.target.value && onDate(e.target.value)} />
       </div>
       <h3 className="text-sm font-bold">{formatDay(date)}</h3>
 
       <form onSubmit={(e) => void add(e)} className="flex flex-wrap gap-1.5">
-        <input className="aero-field flex-1 basis-40" aria-label={t("planner.newTask")} placeholder={t("planner.newTaskPh")} required value={title} onChange={(e) => setTitle(e.target.value)} />
+        <input dir="auto" className="aero-field flex-1 basis-40" aria-label={t("planner.newTask")} placeholder={t("planner.newTaskPh")} required value={title} onChange={(e) => setTitle(e.target.value)} />
         <select className="aero-field" aria-label={t("planner.priority")} value={priority} onChange={(e) => setPriority(Number(e.target.value) as Priority)}>
           {PRIORITIES.map((p) => (
             <option key={p} value={p}>

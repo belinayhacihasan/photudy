@@ -12,7 +12,7 @@ const field = "aero-field min-w-0 flex-1 px-1! py-0.5! font-bold";
 
 /** Okuma görünümünün sağ yarısı: kitap kapanmadan defter/sayfa seçilir; son sayfa kitap başına hatırlanır. */
 export default function NotePane({ book }: { book: Book }) {
-  const { t } = useI18n();
+  const { t, dir } = useI18n();
   const [notebookId, setNotebookId] = useState<number | null>(null);
   const [pageId, setPageId] = useState(book.notebook_page_id ?? null);
   const [resolving, setResolving] = useState(pageId !== null);
@@ -69,7 +69,7 @@ export default function NotePane({ book }: { book: Book }) {
     });
 
   return (
-    <section aria-label={t("notes.editor")} className="aero-window">
+    <section aria-label={t("notes.editor")} dir={dir} className="aero-window">
       <header className="aero-title reader-title">
         <NotebookPen size={15} aria-hidden className="shrink-0" />
         <select className={field} aria-label={t("notes.choose")} value={notebookId ?? ""} onChange={(e) => choose(Number(e.target.value) || null)}>
@@ -113,8 +113,10 @@ export default function NotePane({ book }: { book: Book }) {
             <div className="m-auto flex max-w-sm flex-col items-stretch gap-2 overflow-y-auto p-4 text-center">
               <p className="text-sm">{t("notes.openBeside")}</p>
               {books.data.map((n) => (
-                <button key={n.id} type="button" className="aero-inset shrink-0 truncate border-l-8! px-2 py-1.5 text-left text-sm font-bold" style={{ borderLeftColor: n.color ?? undefined }} onClick={() => choose(n.id)}>
-                  {n.title}
+                <button key={n.id} type="button" className="aero-inset shrink-0 border-s-8! px-2 py-1.5 text-start text-sm font-bold" style={{ borderInlineStartColor: n.color ?? undefined }} onClick={() => choose(n.id)}>
+                  <span dir="auto" className="block truncate">
+                    {n.title}
+                  </span>
                 </button>
               ))}
               <AeroButton variant="green" className="self-center" onClick={() => setCreating(true)}>

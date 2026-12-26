@@ -45,7 +45,7 @@ export default function LinksWindow() {
             {id === "all" ? t("common.all") : t(`links.${id}`)}
           </AeroButton>
         ))}
-        <AeroButton variant="green" className="ml-auto py-1! text-xs!" onClick={() => setEdit({ id: null, input: EMPTY })}>
+        <AeroButton variant="green" className="ms-auto py-1! text-xs!" onClick={() => setEdit({ id: null, input: EMPTY })}>
           {t("links.add")}
         </AeroButton>
       </div>
@@ -56,11 +56,11 @@ export default function LinksWindow() {
         {shown.map((link, i) => (
           <li key={link.id} className="aero-inset flex items-center gap-2 p-2">
             <span aria-hidden className="text-xl">{link.icon ?? "🔗"}</span>
-            <button type="button" className="min-w-0 flex-1 text-left" title={t("links.open")} onClick={() => void run(() => ipc.openExternalUrl(link.url))}>
+            <button type="button" className="min-w-0 flex-1 text-start" title={t("links.open")} onClick={() => void run(() => ipc.openExternalUrl(link.url))}>
               <span className="flex items-center gap-1 text-sm font-bold text-(--accent)">
-                {link.label} <ExternalLink size={12} aria-hidden />
+                <bdi>{link.label}</bdi> <ExternalLink size={12} aria-hidden />
               </span>
-              <span className="block truncate text-xs text-(--ink-soft)">{link.url}</span>
+              <span dir="ltr" className="block truncate text-xs text-(--ink-soft) rtl:text-right">{link.url}</span>
             </button>
             <button type="button" aria-label={t("common.moveUp", { name: link.label })} disabled={i === 0} className="disabled:opacity-30" onClick={() => move(i, -1)}>
               <ArrowUp size={15} aria-hidden />
@@ -80,11 +80,11 @@ export default function LinksWindow() {
           <form onSubmit={(e) => void save(e)} className="space-y-2">
             <label className="block text-sm font-bold">
               {t("links.name")}
-              <input required className="aero-field mt-1 w-full" value={edit.input.label} onChange={(e) => field({ label: e.target.value })} />
+              <input required dir="auto" className="aero-field mt-1 w-full" value={edit.input.label} onChange={(e) => field({ label: e.target.value })} />
             </label>
             <label className="block text-sm font-bold">
               {t("links.url")}
-              <input required className="aero-field mt-1 w-full" value={edit.input.url} onChange={(e) => field({ url: e.target.value })} />
+              <input required dir="ltr" className="aero-field mt-1 w-full" value={edit.input.url} onChange={(e) => field({ url: e.target.value })} />
             </label>
             <div className="flex gap-2">
               <label className="block flex-1 text-sm font-bold">

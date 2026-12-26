@@ -7,9 +7,9 @@ import AeroWindow from "../aero/AeroWindow";
 import DeleteButton from "../planner/DeleteButton";
 import { LANGUAGES, parseBulk, statusText } from "./meta";
 import { speak } from "./speak";
+import { fold } from "../../lib/text";
 
 const EMPTY: CardInput = { front: "", back: "", frontLang: null, backLang: null };
-const fold = (v: string) => v.replace(/[İIı]/g, "i").toLowerCase();
 
 export default function CardsView({ deck, onBack }: { deck: Deck; onBack: () => void }) {
   const { t } = useI18n();
@@ -56,8 +56,8 @@ export default function CardsView({ deck, onBack }: { deck: Deck; onBack: () => 
       <div className="grid gap-4 md:grid-cols-2">
         <AeroWindow title={t(editing === null ? "cards.addCard" : "cards.editCard")}>
           <form onSubmit={(e) => void save(e)} className="flex flex-col gap-2">
-            <textarea className="aero-field" aria-label={t("cards.front")} placeholder={t("cards.front")} required rows={2} value={form.front} onChange={(e) => setForm({ ...form, front: e.target.value })} />
-            <textarea className="aero-field" aria-label={t("cards.backSide")} placeholder={t("cards.backSide")} required rows={2} value={form.back} onChange={(e) => setForm({ ...form, back: e.target.value })} />
+            <textarea dir="auto" className="aero-field" aria-label={t("cards.front")} placeholder={t("cards.front")} required rows={2} value={form.front} onChange={(e) => setForm({ ...form, front: e.target.value })} />
+            <textarea dir="auto" className="aero-field" aria-label={t("cards.backSide")} placeholder={t("cards.backSide")} required rows={2} value={form.back} onChange={(e) => setForm({ ...form, back: e.target.value })} />
             <div className="grid grid-cols-2 gap-2">
               {langSelect("frontLang", t("cards.frontLang"))}
               {langSelect("backLang", t("cards.backLang"))}
@@ -75,7 +75,7 @@ export default function CardsView({ deck, onBack }: { deck: Deck; onBack: () => 
           </form>
         </AeroWindow>
         <AeroWindow title={t("cards.bulkTitle")} bodyClassName="flex flex-col gap-2 p-4">
-          <textarea className="aero-field flex-1" aria-label={t("cards.bulkLines")} placeholder={t("cards.bulkPh")} rows={5} value={bulk} onChange={(e) => setBulk(e.target.value)} />
+          <textarea dir="auto" className="aero-field flex-1" aria-label={t("cards.bulkLines")} placeholder={t("cards.bulkPh")} rows={5} value={bulk} onChange={(e) => setBulk(e.target.value)} />
           <AeroButton variant="green" className="self-end" disabled={!bulk.trim()} onClick={() => void addBulk()}>
             {t("cards.bulkAdd")}
           </AeroButton>
@@ -87,15 +87,15 @@ export default function CardsView({ deck, onBack }: { deck: Deck; onBack: () => 
         </p>
       )}
       <AeroWindow title={t("cards.heading", { name: deck.name, count: cards.length })} bodyClassName="flex flex-col gap-2 p-3">
-        <input className="aero-field w-60 self-end" type="search" aria-label={t("cards.search")} placeholder={t("cards.searchPh")} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input dir="auto" className="aero-field w-60 self-end" type="search" aria-label={t("cards.search")} placeholder={t("cards.searchPh")} value={query} onChange={(e) => setQuery(e.target.value)} />
         <ul className="flex flex-col gap-1.5">
           {shown.map((c) => (
             <li key={c.id} className="aero-inset flex flex-wrap items-center gap-2 p-2 text-sm">
               <button type="button" aria-label={t("cards.listenNamed", { name: c.front })} onClick={() => void speak(c.front, c.front_lang ?? deck.language_code).then(setNote)}>
                 🔊
               </button>
-              <b className="min-w-0 flex-1 break-words">{c.front}</b>
-              <span className="min-w-0 flex-1 break-words">{c.back}</span>
+              <b dir="auto" className="min-w-0 flex-1 break-words">{c.front}</b>
+              <span dir="auto" className="min-w-0 flex-1 break-words">{c.back}</span>
               <span className="text-xs text-(--ink-soft)">{statusText(c.fsrs, c.due_at)}</span>
               <AeroButton
                 variant="white"

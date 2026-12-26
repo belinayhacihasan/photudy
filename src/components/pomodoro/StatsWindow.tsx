@@ -64,7 +64,7 @@ export default function StatsWindow() {
         {list.data.map((s) => (
           <li key={s.id} className="aero-inset flex items-center gap-2 px-2 py-1 text-xs">
             <span className="text-(--ink-soft)">{new Date(s.started_at).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" })}</span>
-            <span className="min-w-0 flex-1 truncate font-bold">{s.label ?? t("stats.unlabeled")}</span>
+            <span dir="auto" className="min-w-0 flex-1 truncate font-bold">{s.label ?? t("stats.unlabeled")}</span>
             {s.focus_mode_used && <span title={t("stats.focusUsed")}>{t("stats.focusTag")}</span>}
             {!s.completed && <span>{t("stats.early")}</span>}
             <span className="font-bold">{t("common.min", { n: s.duration_min })}</span>

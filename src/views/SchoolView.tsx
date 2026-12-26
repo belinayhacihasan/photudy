@@ -35,7 +35,11 @@ export default function SchoolView() {
   const submit = async (template?: SchoolTemplate) => {
     try {
       await ipc.saveSchoolProfile(form);
-      if (template) await ipc.applySchoolTemplate(template);
+      // Hazır link adları Rust'tan Türkçe gelir; arayüz dilindeki adıyla kaydedilir.
+      for (const l of template ? await ipc.applySchoolTemplate(template) : []) {
+        const label = translateMessage(l.label);
+        if (label !== l.label) await ipc.updateSchoolLink(l.id, { label, url: l.url, category: l.category, icon: l.icon ?? "" });
+      }
       show(await ipc.getSchoolProfile());
       setEditing(false);
       setLinksVersion((v) => v + 1);
@@ -50,7 +54,7 @@ export default function SchoolView() {
   return (
     <div className="mx-auto max-w-6xl space-y-4">
       <AeroWindow title={t(empty ? "school.setup" : "school.title")} icon={<GraduationCap size={15} aria-hidden />} bodyClassName="p-4">
-        <h1 className="aero-hero w-fit text-2xl">{profile?.university_name || t("school.heading")}</h1>
+        <h1 dir="auto" className="aero-hero w-fit text-2xl">{profile?.university_name || t("school.heading")}</h1>
         {error && <p role="alert" className="my-2 rounded border border-red-400 bg-red-100 p-2 text-sm text-red-900">{translateMessage(error)}</p>}
         {empty && <p className="text-sm">{t("school.welcome")}</p>}
         {empty || editing ? (
@@ -65,7 +69,7 @@ export default function SchoolView() {
               {FIELDS.map(([key, label]) => (
                 <label key={key} className="block text-sm font-bold">
                   {t(label)}
-                  <input className="aero-field mt-1 w-full" value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
+                  <input dir="auto" className="aero-field mt-1 w-full" value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
                 </label>
               ))}
             </div>
@@ -78,8 +82,8 @@ export default function SchoolView() {
         ) : (
           profile && (
             <div className="flex flex-wrap items-center gap-3">
-              <p className="text-sm font-bold">{[profile.department, profile.student_name].filter(Boolean).join(" · ")}</p>
-              <AeroButton variant="white" className="ml-auto py-1! text-xs!" onClick={() => setEditing(true)}>{t("school.editProfile")}</AeroButton>
+              <p dir="auto" className="text-sm font-bold">{[profile.department, profile.student_name].filter(Boolean).join(" · ")}</p>
+              <AeroButton variant="white" className="ms-auto py-1! text-xs!" onClick={() => setEditing(true)}>{t("school.editProfile")}</AeroButton>
             </div>
           )
         )}

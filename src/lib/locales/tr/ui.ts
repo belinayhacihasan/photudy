@@ -1,6 +1,6 @@
-import type { Dict } from "./en";
+import type { Ui } from "../en/ui";
 
-export const tr: Dict = {
+export const ui: Ui = {
   "common": {
     "save": "Kaydet",
     "cancel": "Vazgeç",
@@ -440,6 +440,7 @@ export const tr: Dict = {
     "activeWith": "Aktif ({detail})",
     "blocked": "{address} (Engellenen: {count})",
     "notApplied": " — sistem proxy'sine uygulanmadı",
+    "proxyLine": "Proxy: {state}",
     "guardLine": "Uygulama Koruması: {state}",
     "pauseShort": "Duraklat",
     "warnShort": "Uyarı",
@@ -599,7 +600,7 @@ export const tr: Dict = {
     "inDays": "{n} gün sonra",
     "calendarAction": "Kuyruğuyla takvim yaprağını düzeltir.",
     "examSoon": "{what}. Yeni konu açma vakti değil: hata listene bak, uykunu koru.",
-    "examSplit": "{what}. {days} günü {days} küçük pakete bölelim; bugünkü pakette tek bir konu olsun.",
+    "examSplit": "{what}. {n} günü {n} küçük pakete bölelim; bugünkü pakette tek bir konu olsun.",
     "taskAction": "Küçük mavi kanadını Kuantum Fiziği kitabına hafifçe vurur.",
     "taskPartial": "“{title}” %{pct} noktasında bekliyor. Statik sürtünmeyi zaten yendin, şimdi yalnızca kinetik kaldı.",
     "taskNote": " Notunda “{note}” yazıyor; sürtünme tam orada, oradan küçük bir itişle başla.",
@@ -608,8 +609,8 @@ export const tr: Dict = {
     "allDone": "Bugünkü {total} görevin hepsi tamam. Sistem temel duruma huzurla indi.",
     "someDone": "Bugün {done}/{total} görev tamam. Sıradakinin yalnızca ilk adımını seç.",
     "focusAction": "Minik bir foton konfetisi saçar.",
-    "focusToday": "Bugün {minutes} dakika odaklandın ({sessions} tam oturum). Bu gerçek iş, E = hν kadar gerçek!",
-    "focusWeek": "Son 7 günde {minutes} dakika odak var. Bugünün ilk fotonu henüz yolda; 25 dakikalık tek bir oturum yeter.",
+    "focusToday": "Bugün {n} dakika odaklandın ({sessions} tam oturum). Bu gerçek iş, E = hν kadar gerçek!",
+    "focusWeek": "Son 7 günde {n} dakika odak var. Bugünün ilk fotonu henüz yolda; 25 dakikalık tek bir oturum yeter.",
     "focusNone": "Henüz odak oturumu görmüyorum, sorun değil. İlk ölçüm her zaman en öğretici olandır.",
     "cardAction": "Kart destesini gagasıyla iter.",
     "cardsDue": "{n} flashcard tekrar bekliyor. Unutma eğrisi sabırlıdır ama sonsuz değil; 5 kartla başla.",
@@ -621,12 +622,13 @@ export const tr: Dict = {
     "helloNoon": "Tünaydın",
     "helloEvening": "İyi akşamlar",
     "waveAction": "Paletlerini çırpar.",
-    "intro": "{hello}{name}! Ben Dr. Pengino Po Photon: teorik fizik doktoru ve penguen.",
+    "intro": "{hello}! Ben Dr. Pengino Po Photon: teorik fizik doktoru ve penguen.",
+    "introNamed": "{hello}, {name}! Ben Dr. Pengino Po Photon: teorik fizik doktoru ve penguen.",
     "lateHeadline": "Geç oldu; uyku da çalışmanın parçası. 🌙",
     "headEvent": "“{title}” {when}. Küçük bir adım?",
     "headTask": "“{title}” %{pct}: kinetik sürtünme kolay kısım.",
     "headCards": "{n} kart tekrar bekliyor.",
-    "headFocus": "{minutes} dk odak! Foton gibisin.",
+    "headFocus": "{n} dk odak! Foton gibisin.",
     "headIdle": "Buradayım. İlk foton için hazırsan söyle."
   },
   "native": {

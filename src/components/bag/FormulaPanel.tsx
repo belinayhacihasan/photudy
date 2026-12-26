@@ -114,6 +114,7 @@ export default function FormulaPanel({ formula, onStart, onApply, onCancel }: Pr
           </p>
           <div ref={host} />
           <textarea
+            dir="ltr"
             className="aero-field w-full font-mono"
             rows={2}
             aria-label={t("formula.source")}

@@ -41,11 +41,11 @@ export default function DeckModal({ deck, onSave, onClose }: Props) {
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
         <label className={label}>
           {t("deck.name")}
-          <input className="aero-field" required value={input.name} onChange={(e) => set({ name: e.target.value })} />
+          <input dir="auto" className="aero-field" required value={input.name} onChange={(e) => set({ name: e.target.value })} />
         </label>
         <label className={label}>
           {t("deck.description")}
-          <input className="aero-field" value={input.description} onChange={(e) => set({ description: e.target.value })} />
+          <input dir="auto" className="aero-field" value={input.description} onChange={(e) => set({ description: e.target.value })} />
         </label>
         <label className={label}>
           {t("deck.language")}
@@ -68,7 +68,7 @@ export default function DeckModal({ deck, onSave, onClose }: Props) {
         {custom && (
           <label className={label}>
             {t("deck.customCode")}
-            <input className="aero-field" placeholder="it-IT" pattern="[A-Za-z0-9\-]{0,20}" value={input.languageCode ?? ""} onChange={(e) => set({ languageCode: e.target.value })} />
+            <input dir="ltr" className="aero-field" placeholder="it-IT" pattern="[A-Za-z0-9\-]{0,20}" value={input.languageCode ?? ""} onChange={(e) => set({ languageCode: e.target.value })} />
           </label>
         )}
         <fieldset className="text-xs font-bold">

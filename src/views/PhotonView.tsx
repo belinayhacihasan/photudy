@@ -7,11 +7,9 @@ import AeroProgressBar from "../components/aero/AeroProgressBar";
 import AeroWindow from "../components/aero/AeroWindow";
 import BiographyModal from "../components/photon/BiographyModal";
 import ToolsWindow, { type ToolTab } from "../components/photon/ToolsWindow";
-import { ANECDOTES } from "../features/photon/anecdotes";
+import { ANECDOTE_IDS, moods, NAME, TACTIC_IDS, type MoodId } from "../features/photon/content";
 import { DrPhotonChibi, DrPhotonPortrait } from "../features/photon/DrPhotonAvatar";
-import { greeting, mine, pickIndex, render, report, type Draft } from "../features/photon/engine";
-import { MOODS, type MoodId } from "../features/photon/moods";
-import { TACTICS } from "../features/photon/tactics";
+import { greeting, mine, pick, pickIndex, render, report, type Draft } from "../features/photon/engine";
 import { formatDay, today, toKey } from "../lib/date";
 import { ipc, type PhotonContext, type PhotonMessage } from "../lib/ipc";
 
@@ -123,21 +121,20 @@ export default function PhotonView() {
     act(async () => say(ask("photon.askReport"), ...report(await refresh())));
 
   const tactic = () => {
-    const { id } = TACTICS.en[pickIndex("tactic", TACTICS.en.length)];
+    const id = pick("tactic", TACTIC_IDS);
     setTab("tactics");
     void say(ask("photon.askTactic"), { me: false, kind: "tactic", payload: { id } });
   };
 
   const story = () => {
-    const { id } = ANECDOTES.en[pickIndex("story", ANECDOTES.en.length)];
+    const id = pick("story", ANECDOTE_IDS);
     setTab("stories");
     void say(ask("photon.askStory"), { me: false, kind: "story", payload: { id } }, { me: false, kind: "lesson", payload: { id } });
   };
 
   const chooseMood = (moodId: MoodId) =>
     act(async () => {
-      const m = MOODS.en.findIndex((x) => x.id === moodId);
-      const i = pickIndex(moodId, MOODS.en[m].replies.length);
+      const i = pickIndex(moodId, moods(lang).find((m) => m.id === moodId)!.replies.length);
       const row = await ipc.logPhotonMood(moodId, `${moodId}-${i}`);
       setCurrent({ moodId, reply: i, done: false, logId: row.id });
       await say(mine("askMood", { mood: moodId }), { me: false, kind: "mood", payload: { mood: moodId, reply: `${moodId}-${i}` } });
@@ -189,7 +186,7 @@ export default function PhotonView() {
           </div>
           <div className="relative flex items-end justify-between gap-2 p-2">
             <div className="flex flex-col items-start gap-1">
-              <p className="font-serif text-lg leading-tight font-bold italic">Dr. Pengino Po Photon</p>
+              <p lang="en" className="font-serif text-lg leading-tight font-bold italic">{NAME}</p>
               <AeroButton aria-haspopup="dialog" onClick={() => setBioOpen(true)} className="px-3! py-1! text-xs!">
                 {t("photon.who")}
               </AeroButton>

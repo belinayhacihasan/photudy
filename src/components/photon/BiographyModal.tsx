@@ -1,6 +1,6 @@
 import { useI18n } from "../../lib/i18n";
 import { useEffect, useRef, type ReactNode } from "react";
-import { BIOGRAPHY } from "../../features/photon/biography";
+import { biography, NAME } from "../../features/photon/content";
 import { DrPhotonChibi } from "../../features/photon/DrPhotonAvatar";
 import AeroButton from "../aero/AeroButton";
 import AeroChip from "../aero/AeroChip";
@@ -10,7 +10,7 @@ const Heading = ({ children }: { children: ReactNode }) => <h3 className="mt-5 m
 
 export default function BiographyModal({ onClose }: { onClose: () => void }) {
   const { t, lang } = useI18n();
-  const bio = BIOGRAPHY[lang];
+  const bio = biography(lang);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const el = dialog.current;
@@ -42,7 +42,7 @@ export default function BiographyModal({ onClose }: { onClose: () => void }) {
         <div className="flex items-center gap-3">
           <DrPhotonChibi className="h-24 w-24 shrink-0" />
           <div className="min-w-0">
-            <p className="font-serif text-xl leading-tight font-bold italic">{bio.name}</p>
+            <p lang="en" className="font-serif text-xl leading-tight font-bold italic">{NAME}</p>
             <p className="text-(--ink-soft)">{bio.title}</p>
             <div className="mt-2 flex flex-wrap gap-1">
               {bio.badges.map((b) => (
@@ -53,10 +53,10 @@ export default function BiographyModal({ onClose }: { onClose: () => void }) {
         </div>
 
         <Heading>{t("bio.education")}</Heading>
-        <ol className="ml-1 border-l-2 border-(--line)">
+        <ol className="ms-1 border-s-2 border-(--line)">
           {bio.timeline.map((step) => (
-            <li key={step.stage} className="relative pb-3 pl-4 last:pb-0">
-              <span aria-hidden className="absolute top-1 -left-[7px] h-3 w-3 rounded-full border-2 border-white bg-sky-500" />
+            <li key={step.stage} className="relative pb-3 ps-4 last:pb-0">
+              <span aria-hidden className="absolute top-1 -start-[7px] h-3 w-3 rounded-full border-2 border-white bg-sky-500" />
               <p className="font-bold">{step.stage}</p>
               <p>{step.place}</p>
               <p className="text-(--ink-soft)">{step.story}</p>
@@ -71,7 +71,7 @@ export default function BiographyModal({ onClose }: { onClose: () => void }) {
               <h4 className="font-bold">{f.who}</h4>
               <p>{f.story}</p>
               <p className="mt-2 text-(--ink-soft)">
-                {f.quoteIntro} <em>“{f.quote}”</em>
+                {f.quoteIntro} <em><q>{f.quote}</q></em>
               </p>
             </article>
           ))}
@@ -95,7 +95,7 @@ export default function BiographyModal({ onClose }: { onClose: () => void }) {
         </div>
 
         <Heading>{t("bio.motto")}</Heading>
-        <blockquote className="aero-inset border-l-4! border-l-(--accent)! p-3 font-serif text-base font-bold italic">“{bio.motto}”</blockquote>
+        <blockquote className="aero-inset border-s-4! border-s-(--accent)! p-3 font-serif text-base font-bold italic"><q>{bio.motto}</q></blockquote>
         <p className="mt-3 text-xs text-(--ink-soft)">{bio.note}</p>
 
         <div className="mt-3 flex justify-end">

@@ -52,7 +52,7 @@ export default function FlashcardView() {
           <AeroButton variant="white" onClick={() => setModal("tts")}>
             {t("cards.ttsSettings")}
           </AeroButton>
-          <span className="ml-auto">
+          <span className="ms-auto">
             <AeroChip>{t("cards.unlimited")}</AeroChip>
           </span>
         </div>
@@ -69,12 +69,12 @@ export default function FlashcardView() {
                 {t(`theme.${d.card_theme ?? "classic-cream"}`)}
               </div>
               <div className="flex items-start gap-2">
-                <h3 className="min-w-0 flex-1 text-base font-bold break-words">{d.name}</h3>
+                <h3 dir="auto" className="min-w-0 flex-1 text-base font-bold break-words">{d.name}</h3>
                 <AeroChip>
                   <span className="normal-case">{langBadge(d.language_code)}</span>
                 </AeroChip>
               </div>
-              {d.description && <p className="text-xs text-(--ink-soft) break-words">{d.description}</p>}
+              {d.description && <p dir="auto" className="text-xs text-(--ink-soft) break-words">{d.description}</p>}
               <p className="text-xs font-bold">
                 {t("cards.counts", { due: d.due_cards, fresh: d.new_cards, total: d.total_cards })}
               </p>

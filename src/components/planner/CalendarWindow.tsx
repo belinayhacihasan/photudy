@@ -85,13 +85,13 @@ export default function CalendarWindow({ onShowTasks, onChange }: Props) {
                   <button
                     type="button"
                     onClick={() => setSelected(left < 0 ? now : e.start_at.slice(0, 10))}
-                    className="aero-inset max-w-44 border-l-4! px-2 py-1 text-left text-xs"
-                    style={{ borderLeftColor: eventColor(e) }}
+                    className="aero-inset max-w-44 border-s-4! px-2 py-1 text-start text-xs"
+                    style={{ borderInlineStartColor: eventColor(e) }}
                   >
                     <span className="block font-bold">
                       {left < 0 ? t("planner.ongoing") : left === 0 ? t("planner.todayCaps") : left === 1 ? t("planner.tomorrow") : t("planner.daysLeft", { n: left })}
                     </span>
-                    <span className="block truncate">{e.title}</span>
+                    <span dir="auto" className="block truncate">{e.title}</span>
                     <span className="block text-(--ink-soft)">
                       {t(`event.${e.type}`)} · {formatDay(e.start_at.slice(0, 10), { day: "numeric", month: "short" })}
                     </span>
@@ -113,8 +113,8 @@ export default function CalendarWindow({ onShowTasks, onChange }: Props) {
         <AeroButton variant="white" className={small} aria-label={t("planner.next")} onClick={() => step(1)}>
           ›
         </AeroButton>
-        <h3 className="mx-1 text-sm font-bold capitalize">{heading}</h3>
-        <span className="ml-auto flex gap-1">
+        <h3 className="mx-1 text-sm font-bold first-letter:uppercase">{heading}</h3>
+        <span className="ms-auto flex gap-1">
           {(["month", "week"] as const).map((v) => (
             <AeroButton key={v} variant={view === v ? "blue" : "white"} aria-pressed={view === v} className={small} onClick={() => setView(v)}>
               {t(v === "month" ? "planner.month" : "planner.week")}
@@ -133,7 +133,7 @@ export default function CalendarWindow({ onShowTasks, onChange }: Props) {
             className={`rounded-full ${filter === type ? "ring-2 ring-amber-400" : "opacity-70"}`}
           >
             <AeroChip>
-              {type && <span aria-hidden className="mr-1 inline-block size-2 rounded-full" style={{ background: EVENT_META[type].color }} />}
+              {type && <span aria-hidden className="me-1 inline-block size-2 rounded-full" style={{ background: EVENT_META[type].color }} />}
               {type ? t(`event.${type}`) : t("common.all")}
             </AeroChip>
           </button>
@@ -163,13 +163,13 @@ export default function CalendarWindow({ onShowTasks, onChange }: Props) {
               aria-pressed={day === selected}
               aria-label={t("planner.dayLabel", { day: formatDay(day), count: events.length })}
               onClick={() => setSelected(day)}
-              className={`aero-inset flex min-w-0 flex-col gap-0.5 p-1 text-left ${view === "month" ? "min-h-16" : "min-h-40"} ${outside ? "opacity-45" : ""} ${day === selected ? "ring-2 ring-sky-500" : ""}`}
+              className={`aero-inset flex min-w-0 flex-col gap-0.5 p-1 text-start ${view === "month" ? "min-h-16" : "min-h-40"} ${outside ? "opacity-45" : ""} ${day === selected ? "ring-2 ring-sky-500" : ""}`}
             >
               <span className={`self-start rounded-full px-1.5 text-xs font-bold ${day === now ? "bg-sky-600 text-white" : ""}`}>
                 {Number(day.slice(8))}
               </span>
               {events.slice(0, max).map((e) => (
-                <span key={e.id} className="truncate rounded px-1 text-[10px] font-bold text-white" style={{ background: eventColor(e) }}>
+                <span key={e.id} dir="auto" className="truncate rounded px-1 text-[10px] font-bold text-white" style={{ background: eventColor(e) }}>
                   {e.title}
                 </span>
               ))}
@@ -181,7 +181,7 @@ export default function CalendarWindow({ onShowTasks, onChange }: Props) {
 
       <section aria-label={t("planner.selectedDay")} className="aero-inset p-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          <h3 className="mr-auto text-sm font-bold">{formatDay(selected)}</h3>
+          <h3 className="me-auto text-sm font-bold">{formatDay(selected)}</h3>
           <AeroButton variant="white" className={small} onClick={() => onShowTasks(selected)}>
             {t("planner.showTasks")}
           </AeroButton>
@@ -194,20 +194,20 @@ export default function CalendarWindow({ onShowTasks, onChange }: Props) {
         ) : (
           <ul className="mt-2 space-y-1">
             {dayEvents.map((e) => (
-              <li key={e.id} className="flex items-start gap-2 border-l-4 pl-2 text-sm" style={{ borderLeftColor: eventColor(e) }}>
+              <li key={e.id} className="flex items-start gap-2 border-s-4 ps-2 text-sm" style={{ borderInlineStartColor: eventColor(e) }}>
                 <div className="min-w-0 flex-1">
-                  <p className="font-bold break-words">{e.title}</p>
+                  <p dir="auto" className="font-bold break-words">{e.title}</p>
                   <p className="text-xs text-(--ink-soft)">
                     {[
                       t(`event.${e.type}`),
                       e.subject,
                       e.start_at.slice(11),
-                      e.end_at && t("planner.ends", { when: e.end_at.slice(0, 10) === e.start_at.slice(0, 10) ? e.end_at.slice(11) : e.end_at.replace("T", " ") }),
+                      e.end_at && t("planner.ends", { when: [e.end_at.slice(0, 10) !== e.start_at.slice(0, 10) && formatDay(e.end_at.slice(0, 10), { day: "numeric", month: "short", year: "numeric" }), e.end_at.slice(11)].filter(Boolean).join(" ") }),
                     ]
                       .filter(Boolean)
                       .join(" · ")}
                   </p>
-                  {e.notes && <p className="text-xs break-words whitespace-pre-wrap">{e.notes}</p>}
+                  {e.notes && <p dir="auto" className="text-xs break-words whitespace-pre-wrap">{e.notes}</p>}
                 </div>
                 <AeroButton variant="white" className={small} aria-label={t("common.editNamed", { name: e.title })} onClick={() => setEditing(e)}>
                   {t("common.edit")}

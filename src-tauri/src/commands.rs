@@ -210,10 +210,18 @@ pub fn import_book_pdf(state: State<'_, AppState>, request: Request<'_>) -> Resu
     books::import(&*state.conn()?, &state.paths.pdfs, &m.title, &m.subject, &m.filename, bytes, m.total_pages)
 }
 
-/// Frontend'e `ArrayBuffer` olarak döner.
 #[tauri::command]
-pub fn read_book_pdf(state: State<'_, AppState>, id: i64) -> Result<Response, String> {
-    books::read(&*state.conn()?, &state.paths.pdfs, id).map(Response::new)
+pub fn book_pdf_size(state: State<'_, AppState>, id: i64) -> Result<u64, String> {
+    let path = books::pdf_path(&*state.conn()?, &state.paths.pdfs, id)?;
+    books::pdf_size(&path)
+}
+
+/// Frontend'e `ArrayBuffer` olarak döner. `async`: okuma arayüz iş parçacığında olmasın.
+#[tauri::command(async)]
+pub fn read_book_pdf_range(state: State<'_, AppState>, id: i64, begin: u64, end: u64) -> Result<Response, String> {
+    // Kilit bu satırın sonunda bırakılır.
+    let path = books::pdf_path(&*state.conn()?, &state.paths.pdfs, id)?;
+    books::read_range(&path, begin, end).map(Response::new)
 }
 
 #[tauri::command]

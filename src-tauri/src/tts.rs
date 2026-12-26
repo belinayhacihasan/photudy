@@ -1,16 +1,19 @@
 //! Tamamen lokal seslendirme: Piper (+ `.onnx` modeli) > espeak-ng/espeak > arayüzdeki WebView sesi.
 
+use std::collections::HashMap;
 use std::fs::{self, File};
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::OnceLock;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use std::{env, thread};
 
 use base64::{engine::general_purpose::STANDARD, Engine};
+use flate2::read::GzDecoder;
 use serde::Serialize;
 
-const HINT: &str = "Daha iyi ses için Ses & TTS Ayarları'ndan lokal Piper .onnx modeli ve .onnx.json dosyasını içe aktarın; Piper veya espeak-ng kurulu olmalı.";
+const HINT: &str = "Seslendirme için espeak-ng paketini kurun (CachyOS/Arch: sudo pacman -S espeak-ng; Debian/Ubuntu: sudo apt install espeak-ng). Daha iyi ses için Ses & TTS Ayarları'ndan Piper .onnx modeli ve .onnx.json dosyasını içe aktarın.";
 const TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_CHARS: usize = 2000;
 
@@ -94,6 +97,52 @@ fn pick_model<'a>(models: &'a [TtsModel], lang: &str) -> Option<&'a TtsModel> {
         .or_else(|| usable().find(|m| !lang.is_empty() && primary(&m.lang_code) == primary(lang)))
 }
 
+fn espeak_voice(lang: &str) -> String {
+    match primary(lang).as_str() {
+        "zh" => "cmn".into(),
+        _ if lang.eq_ignore_ascii_case("en-US") => "en-us".into(),
+        _ if lang.eq_ignore_ascii_case("pt-BR") => "pt-br".into(),
+        other => other.into(),
+    }
+}
+
+/// espeak-ng kanji okuyamaz ("Chinese letter" der): sözcükleri IPADIC okunuşuyla kanaya çevirir, en uzun eşleşme.
+/// Sözlük (1,5 MB gömülü) yalnız ilk Japonca metinde açılır. Kaynak ve lisans: `src-tauri/data/`.
+fn kana(text: &str) -> String {
+    static WORDS: OnceLock<String> = OnceLock::new();
+    static MAP: OnceLock<HashMap<&str, &str>> = OnceLock::new();
+    let is_kanji = |c: char| matches!(c, '\u{3005}' | '\u{3400}'..='\u{9fff}' | '\u{f900}'..='\u{faff}');
+    if !text.contains(is_kanji) {
+        return text.into();
+    }
+    let map = MAP.get_or_init(|| {
+        let words = WORDS.get_or_init(|| {
+            let mut out = String::new();
+            // Gömülü veri; bozuksa sözlük boş kalır, metin olduğu gibi okunur.
+            let _ = GzDecoder::new(&include_bytes!("../data/ja_readings.tsv.gz")[..]).read_to_string(&mut out);
+            out
+        });
+        words.lines().filter_map(|l| l.split_once('\t')).collect()
+    });
+    // Sözlükteki en uzun sözcükten uzun dilim aranmaz.
+    const LONGEST: usize = 17;
+    let (mut out, mut rest) = (String::new(), text);
+    while let Some(first) = rest.chars().next() {
+        let ends: Vec<usize> = rest.char_indices().take(LONGEST).map(|(i, c)| i + c.len_utf8()).collect();
+        match ends.iter().rev().find_map(|&end| Some((end, map.get(&rest[..end])?))) {
+            Some((end, reading)) => {
+                out.push_str(reading);
+                rest = &rest[end..];
+            }
+            None => {
+                out.push(first);
+                rest = &rest[first.len_utf8()..];
+            }
+        }
+    }
+    out
+}
+
 /// Model dosyasını `dir` içine kaydeder. Ad yalın olmalı (yol parçası yok).
 pub fn import_model(dir: &Path, filename: &str, bytes: &[u8]) -> Result<(), String> {
     if filename.starts_with('.') || filename.contains(['/', '\\', '\0']) {
@@ -166,14 +215,15 @@ pub fn synthesize(status: &TtsStatus, text: &str, lang_code: &str) -> Result<Tts
         }
     }
     if let Some(espeak) = &status.espeak_path {
-        let voice = if lang_code.eq_ignore_ascii_case("en-US") { "en-us".into() } else { primary(lang_code) };
+        let voice = espeak_voice(lang_code);
         let mut command = Command::new(espeak);
         if !voice.is_empty() && voice.chars().all(|c| c.is_ascii_alphabetic() || c == '-') {
             command.arg("-v").arg(&voice);
         }
         command.arg("--stdin").arg("--stdout");
         let out = File::create(&wav).map_err(|e| e.to_string())?;
-        if let Some(bytes) = take(run(command, text, out.into())) {
+        let spoken = if voice == "ja" { kana(text) } else { text.into() };
+        if let Some(bytes) = take(run(command, &spoken, out.into())) {
             return Ok(done("espeak", bytes));
         }
     }
@@ -229,6 +279,51 @@ mod tests {
         assert!(!result.available);
         assert_eq!(result.engine, "browser_fallback");
         assert!(result.wav_base64.is_none() && result.hint.is_some());
+    }
+
+    #[test]
+    fn new_languages_pick_voice_and_model() {
+        for (lang, voice) in [("zh-CN", "cmn"), ("pt-BR", "pt-br"), ("en-US", "en-us"), ("ar", "ar"), ("hi-IN", "hi"), ("sv-SE", "sv"), ("", "")] {
+            assert_eq!(espeak_voice(lang), voice, "{lang}");
+        }
+        let model = |file: &str| TtsModel { lang_code: lang_of(file), has_config: true, file: file.into() };
+        let found = [model("ar_JO-kareem-medium.onnx"), model("pt_BR-faber-medium.onnx"), model("zh_CN-huayan-medium.onnx")];
+        for (lang, code) in [("ar", "ar-JO"), ("pt-BR", "pt-BR"), ("zh-CN", "zh-CN")] {
+            assert_eq!(pick_model(&found, lang).unwrap().lang_code, code);
+        }
+    }
+
+    #[test]
+    fn japanese_kanji_becomes_kana() {
+        assert_eq!(kana("みず、abc"), "みず、abc");
+        assert_eq!(kana("水"), "みず");
+        assert_eq!(kana("日本語を勉強します"), "にほんごをべんきょうします");
+        assert_eq!(kana("お金と図書館"), "おかねととしょかん");
+        assert_eq!(kana("一 食べます。"), "いち たべます。");
+    }
+
+    /// Gerçek motorla elle: `PATH=<espeak-ng dizini>:$PATH cargo test real_engine -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "espeak-ng gerekir"]
+    fn real_engine_speaks_every_language() {
+        let tmp = tempfile::tempdir().unwrap();
+        let status = status(tmp.path());
+        assert!(status.espeak_path.is_some(), "espeak-ng PATH'te yok");
+        for (lang, text) in [
+            ("de-DE", "das Wasser"), ("en-US", "the water"), ("zh-CN", "你好，水"), ("hi-IN", "पानी"),
+            ("es-ES", "el agua"), ("ar", "مرحبا"), ("fr-FR", "l'eau"), ("pt-BR", "a água"),
+            ("ru-RU", "вода"), ("tr-TR", "su"), ("ja-JP", "日本語を勉強します"), ("sv-SE", "vattnet"),
+        ] {
+            let result = synthesize(&status, text, lang).unwrap();
+            assert_eq!(result.engine, "espeak", "{lang}");
+            let wav = STANDARD.decode(result.wav_base64.unwrap()).unwrap();
+            let rate = u32::from_le_bytes(wav[24..28].try_into().unwrap());
+            let samples: Vec<f64> = wav[44..].chunks_exact(2).map(|b| f64::from(i16::from_le_bytes([b[0], b[1]]))).collect();
+            let seconds = samples.len() as f64 / f64::from(rate);
+            let rms = (samples.iter().map(|s| s * s).sum::<f64>() / samples.len() as f64).sqrt();
+            println!("{lang:6} {text}: {seconds:.2} sn, RMS {rms:.0}");
+            assert!(seconds > 0.2 && rms > 300.0, "{lang}");
+        }
     }
 
     /// Gerçek piper/espeak yerine aynı argümanları alan kabuk betikleri.

@@ -1,8 +1,7 @@
 import { translate, type Key, type Params, type UiLang } from "../../lib/i18n";
+import { LANGS } from "../../lib/locales/langs";
 import type { PhotonContext } from "../../lib/ipc";
-import { ANECDOTES } from "./anecdotes";
-import { MOODS } from "./moods";
-import { TACTICS } from "./tactics";
+import { anecdotes, moods, tactics } from "./content";
 
 export interface Line {
   me?: boolean;
@@ -23,7 +22,7 @@ export function pickIndex(pool: string, size: number): number {
   return i;
 }
 
-export const pick = <T>(pool: string, items: T[]): T => items[pickIndex(pool, items.length)];
+export const pick = <T>(pool: string, items: readonly T[]): T => items[pickIndex(pool, items.length)];
 
 type T = (key: Key, params?: Params) => string;
 const tr = (lang: UiLang): T => (key, params) => translate(lang, key, params);
@@ -48,7 +47,7 @@ const found = <X,>(x: X | undefined): X => {
 const str = (v: unknown) => found(typeof v === "string" ? v : undefined);
 const num = (v: unknown) => found(typeof v === "number" ? v : undefined);
 const oneOf = <X extends string>(v: unknown, list: readonly X[]) => found(list.find((x) => x === v));
-const byId = <X extends { id: string }>(list: X[], id: unknown) => found(list.find((x) => x.id === id));
+const byId = <X extends { id: string }>(list: readonly X[], id: unknown) => found(list.find((x) => x.id === id));
 
 const ASKS = ["photon.askReport", "photon.askTactic", "photon.askStory", "photon.askStuck", "photon.doneMsg"] as const;
 const HELLOS = ["engine.helloNight", "engine.helloMorning", "engine.helloNoon", "engine.helloEvening"] as const;
@@ -57,16 +56,16 @@ const EVENTS = ["exam", "homework", "exam_registration", "study_plan"] as const;
 type Body = Omit<Line, "me">;
 const RENDER: Record<string, (p: Draft["payload"], t: T, lang: UiLang) => Body> = {
   ask: (p, t) => ({ text: t(oneOf(p.key, ASKS)) }),
-  askMood: (p, _t, lang) => ({ text: byId(MOODS[lang], p.mood).label }),
+  askMood: (p, _t, lang) => ({ text: byId(moods(lang), p.mood).label }),
   intro: (p, t) => {
     const name = str(p.name);
-    return { action: t("engine.waveAction"), text: t("engine.intro", { hello: t(oneOf(p.hello, HELLOS)), name: name ? `, ${name}` : "" }) };
+    return { action: t("engine.waveAction"), text: t(name ? "engine.introNamed" : "engine.intro", { hello: t(oneOf(p.hello, HELLOS)), name }) };
   },
   night: (p, t) => ({ action: t("engine.nightAction"), text: t("engine.night", { hour: String(num(p.hour)).padStart(2, "0") }) }),
   upcoming: (p, t) => {
     const days = num(p.days);
     const what = t(`engine.${oneOf(p.type, EVENTS)}`, { title: str(p.title), when: when(t, days) });
-    return { action: t("engine.calendarAction"), text: days <= 1 ? t("engine.examSoon", { what }) : t("engine.examSplit", { what, days }) };
+    return { action: t("engine.calendarAction"), text: days <= 1 ? t("engine.examSoon", { what }) : t("engine.examSplit", { what, n: days }) };
   },
   partial: (p, t) => {
     const quote = str(p.note).replace(/[\s.,;:…]+$/, ""); // “bitti.”; olmasın
@@ -75,31 +74,31 @@ const RENDER: Record<string, (p: Draft["payload"], t: T, lang: UiLang) => Body> 
   },
   allDone: (p, t) => ({ action: t("engine.allDoneAction"), text: t("engine.allDone", { total: num(p.total) }) }),
   someDone: (p, t) => ({ text: t("engine.someDone", { done: num(p.done), total: num(p.total) }) }),
-  focusToday: (p, t) => ({ action: t("engine.focusAction"), text: t("engine.focusToday", { minutes: num(p.minutes), sessions: num(p.sessions) }) }),
-  focusWeek: (p, t) => ({ text: t("engine.focusWeek", { minutes: num(p.minutes) }) }),
+  focusToday: (p, t) => ({ action: t("engine.focusAction"), text: t("engine.focusToday", { n: num(p.minutes), sessions: num(p.sessions) }) }),
+  focusWeek: (p, t) => ({ text: t("engine.focusWeek", { n: num(p.minutes) }) }),
   focusNone: (_p, t) => ({ text: t("engine.focusNone") }),
   cardsDue: (p, t) => ({ action: t("engine.cardAction"), text: t("engine.cardsDue", { n: num(p.n) }) }),
   cardsDone: (p, t) => ({ text: t("engine.cardsDone", { n: num(p.n) }) }),
   tactic: (p, t, lang) => {
-    const { title, why, steps } = byId(TACTICS[lang], p.id);
+    const { title, why, steps } = byId(tactics(lang), p.id);
     return { action: t("photon.tacticAction"), text: t("photon.tacticText", { title, why, step: steps[0] }) };
   },
   story: (p, t, lang) => {
-    const a = byId(ANECDOTES[lang], p.id);
+    const a = byId(anecdotes(lang), p.id);
     return { action: t("photon.storyAction"), text: `${a.title} (${a.who}): ${a.fact}` };
   },
   lesson: (p, t, lang) => {
-    const { penguin, lesson } = byId(ANECDOTES[lang], p.id);
+    const { penguin, lesson } = byId(anecdotes(lang), p.id);
     return { action: t("photon.storyAside"), text: t("photon.storyLesson", { penguin, lesson }) };
   },
   // Yanıt kimliği "<ruh hali>-<sıra>" (mood log ile aynı): yeni yanıt havuzun SONUNA eklenir.
   mood: (p, t, lang) => {
-    const mood = byId(MOODS[lang], p.mood);
+    const mood = byId(moods(lang), p.mood);
     const { action, text, micro } = found(mood.replies.find((_, i) => `${mood.id}-${i}` === p.reply));
     return { action, text: t("photon.moodText", { text, micro }) };
   },
   done: (p, t) => ({ action: t("photon.doneAction"), text: t("photon.doneText", { score: num(p.score) }) }),
-  stuck: (_p, t, lang) => ({ action: t("photon.stuckAction"), text: t("photon.stuckText", { moods: MOODS[lang].map((m) => m.label).join(", ") }) }),
+  stuck: (_p, t, lang) => ({ action: t("photon.stuckAction"), text: t("photon.stuckText", { moods: moods(lang).map((m) => m.label).join(LANGS[lang].comma ?? ", ") }) }),
 };
 
 /** Kayıtlı satırı seçili dilde çizer; bilinmeyen tür / bozuk veri `null`. */
@@ -165,6 +164,6 @@ export function headline(c: PhotonContext, lang: UiLang): string {
   const task = c.tasks.partial[0];
   if (task) return t("engine.headTask", { title: task.title, pct: task.progress_pct });
   if (c.cards.due) return t("engine.headCards", { n: c.cards.due });
-  if (c.focus.today_minutes) return t("engine.headFocus", { minutes: c.focus.today_minutes });
+  if (c.focus.today_minutes) return t("engine.headFocus", { n: c.focus.today_minutes });
   return t("engine.headIdle");
 }

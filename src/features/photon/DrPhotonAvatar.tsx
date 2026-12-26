@@ -62,7 +62,7 @@ function Book({ x, w, top, color, title, tilt = 0 }: { x: number; w: number; top
       <rect x={x} y={top} width={w} height={334 - top} rx="2" fill={color} stroke="#00000030" />
       <rect x={x} y={top + 12} width={w} height="3" fill="#ffffff55" />
       {title && (
-        <text transform={`translate(${x + w / 2 + 3.5} ${top + 24}) rotate(90)`} fontSize="10" fontWeight="700" fill="#f4f7ff" letterSpacing="0.5">
+        <text transform={`translate(${x + w / 2 + 3.5} ${top + 24}) rotate(90)`} fontSize="10" fontWeight="700" fill="#f4f7ff" direction="ltr" className="book-title">
           {title}
         </text>
       )}

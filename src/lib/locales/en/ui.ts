@@ -1,4 +1,5 @@
-export const en = {
+/** Kaynak sözlük: anahtarlar ve `{param}` kümesi burada belirlenir. Biçim kuralları: scripts/check-locales.mjs */
+export const ui = {
   "common": {
     "save": "Save",
     "cancel": "Cancel",
@@ -438,6 +439,7 @@ export const en = {
     "activeWith": "Active ({detail})",
     "blocked": "{address} (blocked: {count})",
     "notApplied": " — not applied to system proxy",
+    "proxyLine": "Proxy: {state}",
     "guardLine": "App guard: {state}",
     "pauseShort": "Pause",
     "warnShort": "Warn",
@@ -597,7 +599,7 @@ export const en = {
     "inDays": "in {n} day|in {n} days",
     "calendarAction": "Straightens the calendar page with his tail.",
     "examSoon": "{what}. No time for new topics: check your mistake list and protect your sleep.",
-    "examSplit": "{what}. Let's split the {days} days into {days} small packets; today's packet holds just one topic.",
+    "examSplit": "{what}. Let's split the {n} days into {n} small packets; today's packet holds just one topic.",
     "taskAction": "Taps the Quantum Physics book lightly with his little blue wing.",
     "taskPartial": "“{title}” is waiting at {pct}%. You already beat static friction; only kinetic is left.",
     "taskNote": " Your note says “{note}”; that's exactly where the friction is, so start there with a small push.",
@@ -606,8 +608,8 @@ export const en = {
     "allDone": "All of today's tasks ({total}) are done. The system has settled peacefully into its ground state.",
     "someDone": "{done}/{total} tasks done today. Pick only the first step of the next one.",
     "focusAction": "Throws a tiny burst of photon confetti.",
-    "focusToday": "You focused for {minutes} minutes today (full sessions: {sessions}). That's real work, as real as E = hν!",
-    "focusWeek": "{minutes} focus minutes in the last 7 days. Today's first photon is still on its way; a single 25-minute session is enough.",
+    "focusToday": "You focused for {n} minutes today (full sessions: {sessions}). That's real work, as real as E = hν!",
+    "focusWeek": "{n} focus minutes in the last 7 days. Today's first photon is still on its way; a single 25-minute session is enough.",
     "focusNone": "I don't see a focus session yet, no problem. The first measurement is always the most instructive.",
     "cardAction": "Nudges the card deck with his beak.",
     "cardsDue": "{n} flashcard is waiting for review. The forgetting curve is patient but not infinitely so; start with 5 cards.|{n} flashcards are waiting for review. The forgetting curve is patient but not infinitely so; start with 5 cards.",
@@ -619,12 +621,13 @@ export const en = {
     "helloNoon": "Good afternoon",
     "helloEvening": "Good evening",
     "waveAction": "Flaps his paddles.",
-    "intro": "{hello}{name}! I'm Dr. Pengino Po Photon: doctor of theoretical physics and penguin.",
+    "intro": "{hello}! I'm Dr. Pengino Po Photon: doctor of theoretical physics and penguin.",
+    "introNamed": "{hello}, {name}! I'm Dr. Pengino Po Photon: doctor of theoretical physics and penguin.",
     "lateHeadline": "It's late; sleep is part of studying too. 🌙",
     "headEvent": "“{title}” {when}. One small step?",
     "headTask": "“{title}” {pct}%: kinetic friction is the easy part.",
     "headCards": "{n} card is waiting for review.|{n} cards are waiting for review.",
-    "headFocus": "{minutes} min of focus! You're like a photon.",
+    "headFocus": "{n} min of focus! You're like a photon.",
     "headIdle": "I'm here. Say when you're ready for the first photon."
   },
   "native": {
@@ -644,4 +647,4 @@ export const en = {
   }
 };
 
-export type Dict = typeof en;
+export type Ui = typeof ui;

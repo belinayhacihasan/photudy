@@ -21,7 +21,7 @@ export default function StudyCard({ theme, front, back, number, flipped, onFlip,
       {theme === "physics-chalkboard" && <span aria-hidden className="card-formula">{side === "front" ? "E = mc²" : "∇·E = ρ/ε₀"}</span>}
       {/* Tıklama alanı tüm yüz; 🔊 onun üstünde ayrı buton. */}
       <button type="button" className="card-text" onClick={onFlip} aria-label={t("study.flip", { text })}>
-        <span>{text}</span>
+        <span dir="auto">{text}</span>
       </button>
       <button type="button" className="card-speak" onClick={() => onSpeak(side)}>
         {t("common.listen")}

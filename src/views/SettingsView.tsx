@@ -120,8 +120,8 @@ export default function SettingsView({ theme, onChooseTheme, bubble, onChooseBub
           </label>
           <div role="group" aria-label={t("settings.language")} className="flex w-full flex-wrap items-center gap-2">
             <span className="text-sm font-bold">{t("settings.language")}</span>
-            {UI_LANGS.map(({ id, name }) => (
-              <AeroButton key={id} lang={id} variant={lang === id ? "blue" : "white"} aria-pressed={lang === id} onClick={() => setLang(id)}>
+            {UI_LANGS.map(({ id, name, tag }) => (
+              <AeroButton key={id} lang={tag} variant={lang === id ? "blue" : "white"} aria-pressed={lang === id} onClick={() => setLang(id)}>
                 {name}
               </AeroButton>
             ))}
@@ -255,9 +255,9 @@ export default function SettingsView({ theme, onChooseTheme, bubble, onChooseBub
             <dt className="font-bold">{t("settings.database")}</dt>
             <dd>{t(!isDesktop ? "settings.dbBrowser" : !health ? "settings.dbChecking" : health.ok ? "settings.dbOk" : "settings.dbBad")}</dd>
             <dt className="font-bold">{t("settings.dataFolder")}</dt>
-            <dd className="break-all">{paths?.base ?? t("settings.thisBrowser")}</dd>
+            <dd className="break-all">{paths?.base ? <bdi dir="ltr">{paths.base}</bdi> : t("settings.thisBrowser")}</dd>
             <dt className="font-bold">{t("settings.version")}</dt>
-            <dd>Photudy v0.1.0</dd>
+            <dd dir="ltr" className="rtl:text-right">Photudy v0.1.0</dd>
           </dl>
         </details>
       </div>

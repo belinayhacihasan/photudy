@@ -54,6 +54,7 @@ export default function RulesWindow() {
 
       <form onSubmit={(e) => void submit(e)} className="flex flex-wrap gap-2">
         <input
+          dir="auto"
           className="aero-field flex-1"
           required
           aria-label={t(tab === "site" ? "rules.domain" : "rules.appName")}

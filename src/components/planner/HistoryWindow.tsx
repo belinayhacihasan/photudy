@@ -14,7 +14,7 @@ export default function HistoryWindow({ onOpenDay }: { onOpenDay: (day: string) 
 
   return (
     <AeroWindow title={t("planner.history")} icon={<History size={15} aria-hidden />} bodyClassName="flex flex-col gap-3 p-3">
-      <input type="search" className="aero-field" aria-label={t("planner.searchHistory")} placeholder={t("planner.searchHistoryPh")} value={query} onChange={(e) => setQuery(e.target.value)} />
+      <input type="search" dir="auto" className="aero-field" aria-label={t("planner.searchHistory")} placeholder={t("planner.searchHistoryPh")} value={query} onChange={(e) => setQuery(e.target.value)} />
       {error && (
         <p role="alert" className="text-xs font-bold text-red-600">
           {error}
@@ -27,12 +27,12 @@ export default function HistoryWindow({ onOpenDay }: { onOpenDay: (day: string) 
           {data.map((task) => (
             <li key={task.id} className="aero-inset flex items-start gap-2 p-2">
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-bold break-words">{task.title}</p>
+                <p dir="auto" className="text-sm font-bold break-words">{task.title}</p>
                 <p className="text-xs font-bold text-green-600">✔ {formatStamp(task.completed_at!)}</p>
                 <p className="text-xs text-(--ink-soft)">
                   {t("planner.taskDayOf", { day: formatDay(task.task_date, { day: "numeric", month: "long", year: "numeric" }) })} · {t(`priority.${task.priority}`)}
                 </p>
-                {task.progress_note && <p className="text-xs break-words whitespace-pre-wrap">📝 {task.progress_note}</p>}
+                {task.progress_note && <p dir="auto" className="text-xs break-words whitespace-pre-wrap">📝 {task.progress_note}</p>}
               </div>
               <AeroButton variant="white" className="px-3! py-1! text-xs!" onClick={() => onOpenDay(task.task_date)}>
                 {t("planner.goToDay")}
