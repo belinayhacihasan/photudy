@@ -81,7 +81,9 @@ const ROWS: Row[] = [
   ["Fotoğraf silinemedi: *", "Could not delete photo: $1", "Foto konnte nicht gelöscht werden: $1"],
   ["Fotoğraf verisi alınamadı", "No photo data received", "Keine Fotodaten erhalten"],
   ["Fotoğraf bilgisi eksik", "Photo information missing", "Fotoangaben fehlen"],
-  ["Yedek verisi alınamadı", "No backup data received", "Keine Sicherungsdaten erhalten"],
+  ["Yedek, uygulamanın veri klasörüne kaydedilemez", "The backup cannot be saved inside the app's data folder", "Die Sicherung kann nicht im Datenordner der App gespeichert werden"],
+  ["Mesaj türü boş olamaz", "Message type cannot be empty", "Der Nachrichtentyp darf nicht leer sein"],
+  ["Mesaj içeriği geçerli JSON nesnesi olmalı", "Message content must be a valid JSON object", "Der Nachrichteninhalt muss ein gültiges JSON-Objekt sein"],
   ["Geçerli bir Photudy tarayıcı yedeği (.json) değil", "Not a valid Photudy browser backup (.json)", "Keine gültige Photudy-Browsersicherung (.json)"],
   ["Geçersiz yedek dosyası: zip okunamadı", "Invalid backup file: cannot read zip", "Ungültige Sicherungsdatei: ZIP nicht lesbar"],
   ["Geçersiz yedek dosyası: Photudy yedeği değil", "Invalid backup file: not a Photudy backup", "Ungültige Sicherungsdatei: keine Photudy-Sicherung"],
@@ -92,7 +94,6 @@ const ROWS: Row[] = [
   ["Bu yedek daha yeni bir Photudy sürümünden; önce uygulamayı güncelleyin", "This backup is from a newer Photudy version; update the app first", "Diese Sicherung stammt aus einer neueren Photudy-Version; aktualisiere zuerst die App"],
   ["Yedekleme hatası: *", "Backup error: $1", "Sicherungsfehler: $1"],
   ["Geçersiz veri yolu", "Invalid data path", "Ungültiger Datenpfad"],
-  ["Benzersiz yedek adı üretilemedi", "Could not create a unique backup name", "Kein eindeutiger Sicherungsname möglich"],
 ];
 
 const escape = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

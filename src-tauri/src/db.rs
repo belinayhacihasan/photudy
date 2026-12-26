@@ -5,7 +5,7 @@ use rusqlite::{params, Connection, Result};
 use serde::Serialize;
 
 /// Sıralı migration'lar; indeks + 1 = sürüm. Yayınlanmış bir girdi değiştirilmez, yenisi eklenir.
-const MIGRATIONS: &[&str] = &[r#"
+pub(crate) const MIGRATIONS: &[&str] = &[r#"
 CREATE TABLE calendar_events (
     id INTEGER PRIMARY KEY,
     title TEXT NOT NULL,
@@ -171,6 +171,14 @@ CREATE TABLE app_settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+"#, r#"
+CREATE TABLE photon_messages (
+    id INTEGER PRIMARY KEY,
+    me INTEGER NOT NULL CHECK (me IN (0,1)),
+    kind TEXT NOT NULL,
+    payload_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
 "#];
 
 #[derive(Debug, Serialize)]
@@ -313,7 +321,7 @@ pub fn list_recent_study_events(conn: &Connection, limit: u32) -> Result<Vec<Stu
 pub(crate) mod tests {
     use super::*;
 
-    const TABLES: [&str; 17] = [
+    const TABLES: [&str; 18] = [
         "app_settings",
         "books",
         "calendar_events",
@@ -324,6 +332,7 @@ pub(crate) mod tests {
         "focus_rules",
         "notebook_pages",
         "notebooks",
+        "photon_messages",
         "photon_mood_logs",
         "pomodoro_sessions",
         "schema_migrations",
@@ -358,9 +367,32 @@ pub(crate) mod tests {
             .unwrap();
         assert_eq!(names, TABLES);
         let health = health(&conn).unwrap();
-        assert_eq!(health.table_count, 17);
+        assert_eq!(health.table_count, 18);
         assert_eq!(health.schema_version, MIGRATIONS.len() as i64);
         assert_eq!(get_settings(&conn).unwrap()["keep"], "1");
+    }
+
+    /// v0.1.0 (şema 1) veritabanı kayıpsız yükselir.
+    #[test]
+    fn schema_1_upgrades_without_loss() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("photudy.db");
+        let old = Connection::open(&path).unwrap();
+        old.execute_batch(MIGRATIONS[0]).unwrap();
+        old.execute_batch(
+            "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT '');
+             INSERT INTO schema_migrations (version) VALUES (1);
+             INSERT INTO books (title, file_path, last_page) VALUES ('Fizik', 'f.pdf', 42);
+             INSERT INTO app_settings VALUES ('theme', 'dark');",
+        )
+        .unwrap();
+        drop(old);
+        let conn = open(&path).unwrap();
+        assert_eq!(health(&conn).unwrap().schema_version, 2);
+        let page: i64 = conn.query_row("SELECT last_page FROM books WHERE title = 'Fizik'", [], |r| r.get(0)).unwrap();
+        assert_eq!(page, 42);
+        assert_eq!(get_settings(&conn).unwrap()["theme"], "dark");
+        conn.execute("INSERT INTO photon_messages (me, kind) VALUES (1, 'x')", []).unwrap();
     }
 
     #[test]

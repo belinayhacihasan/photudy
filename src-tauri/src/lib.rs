@@ -52,6 +52,8 @@ pub fn run() {
         return;
     }
     tauri::Builder::default()
+        // Yalnız Rust tarafından kullanılır; JS izni verilmez (`capabilities`).
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let paths = paths::AppPaths::new(paths::default_base()?);
             paths.ensure()?;
@@ -160,7 +162,11 @@ pub fn run() {
             commands::read_school_photo,
             commands::update_school_photo_caption,
             commands::delete_school_photo,
+            commands::add_photon_messages,
+            commands::list_photon_messages,
+            commands::pick_backup_target,
             commands::export_backup,
+            commands::pick_backup_file,
             commands::import_backup,
         ])
         .build(tauri::generate_context!())

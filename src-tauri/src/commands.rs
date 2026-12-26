@@ -4,9 +4,10 @@ use std::sync::{Mutex, MutexGuard};
 use percent_encoding::percent_decode_str;
 use rusqlite::Connection;
 use tauri::ipc::{InvokeBody, Request, Response};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
+use tauri_plugin_dialog::{DialogExt, FilePath};
 
-use crate::backup::{self, BackupSummary};
+use crate::backup::{self, BackupSummary, Exported};
 use crate::books::{self, Book};
 use crate::calendar::{self, CalendarEvent, EventInput};
 use crate::db::{self, err, Health, StudyEvent};
@@ -14,7 +15,7 @@ use crate::flashcards::{self, Card, CardText, Deck, StudyCard};
 use crate::focus::{AppPolicy, FocusManager, FocusOptions, FocusStatus, RunningApp};
 use crate::notebooks::{self, Notebook, NotebookPage};
 use crate::paths::AppPaths;
-use crate::photon::{self, MoodLog, PhotonContext};
+use crate::photon::{self, MoodLog, NewMessage, PhotonContext, PhotonMessage};
 use crate::pomodoro::{self, FocusRule, PomodoroSession, PomodoroStats};
 use crate::school::{self, SchoolLink, SchoolPhoto, SchoolProfile};
 use crate::tasks::{self, DailyTask};
@@ -482,6 +483,16 @@ pub fn mark_photon_micro_action_done(state: State<'_, AppState>, log_id: i64) ->
 }
 
 #[tauri::command]
+pub fn add_photon_messages(state: State<'_, AppState>, messages: Vec<NewMessage>) -> Result<Vec<PhotonMessage>, String> {
+    photon::add_messages(&*state.conn()?, &messages)
+}
+
+#[tauri::command]
+pub fn list_photon_messages(state: State<'_, AppState>, before_id: Option<i64>, limit: i64) -> Result<Vec<PhotonMessage>, String> {
+    photon::list_messages(&*state.conn()?, before_id, limit)
+}
+
+#[tauri::command]
 pub fn get_school_profile(state: State<'_, AppState>) -> Result<SchoolProfile, String> {
     school::get_profile(&*state.conn()?)
 }
@@ -569,24 +580,92 @@ pub fn delete_school_photo(state: State<'_, AppState>, id: i64) -> Result<(), St
 }
 
 /// Yedeği İndirilenler klasörüne yazar, yolu döner (WebView blob indirmesi güvenilir değil).
-/// `async`: büyük arşiv arayüzü dondurmasın.
-#[tauri::command]
-pub async fn export_backup(app: AppHandle, state: State<'_, AppState>) -> Result<String, String> {
-    let dir = app.path().download_dir().unwrap_or_else(|_| state.paths.base.clone());
-    backup::export_to_dir(&*state.conn()?, &state.paths, &dir).map(|p| p.display().to_string())
+/// Dosya pencereleri ve yedek işlemleri arayüz iş parçacığını dondurmasın.
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())?
 }
 
-/// Arşiv baytları ham gövdede.
+/// Dışa ve içe aktarma aynı geçici dizini kullanır: aynı anda yalnız biri.
+static BACKUP_BUSY: Mutex<()> = Mutex::new(());
+
+fn picked(file: Option<FilePath>) -> Result<Option<String>, String> {
+    file.map(|f| {
+        let path = f.into_path().map_err(|e| e.to_string())?;
+        path.into_os_string().into_string().map_err(|_| "Geçersiz dosya yolu".to_string())
+    })
+    .transpose()
+}
+
+/// "Farklı kaydet" penceresi; vazgeçilirse `None`.
 #[tauri::command]
-pub async fn import_backup(
-    state: State<'_, AppState>,
-    focus: State<'_, FocusManager>,
-    request: Request<'_>,
-) -> Result<BackupSummary, String> {
-    let InvokeBody::Raw(bytes) = request.body() else {
-        return Err("Yedek verisi alınamadı".into());
-    };
-    let summary = backup::import_backup(&mut *state.conn()?, &state.paths, bytes)?;
-    sync_rules(&state, &focus)?;
-    Ok(summary)
+pub async fn pick_backup_target(app: AppHandle, window: WebviewWindow) -> Result<Option<String>, String> {
+    blocking(move || {
+        let date: String = app
+            .state::<AppState>()
+            .conn()?
+            .query_row("SELECT date('now','localtime')", [], |r| r.get(0))
+            .map_err(err)?;
+        let mut dialog = app
+            .dialog()
+            .file()
+            .set_parent(&window)
+            .add_filter("Photudy", &["zip"])
+            .set_file_name(format!("photudy-backup-{date}.zip"));
+        if let Ok(dir) = app.path().download_dir().or_else(|_| app.path().home_dir()) {
+            dialog = dialog.set_directory(dir);
+        }
+        let Some(mut path) = picked(dialog.blocking_save_file())? else {
+            return Ok(None);
+        };
+        // Uzantısız ad yazıldıysa ekle; o ad için üstüne yazma sorulmadı, var olanı ezme.
+        if !path.ends_with(".zip") {
+            let stem = path.clone();
+            path = format!("{stem}.zip");
+            for n in 2.. {
+                if !std::path::Path::new(&path).exists() {
+                    break;
+                }
+                path = format!("{stem}-{n}.zip");
+            }
+        }
+        Ok(Some(path))
+    })
+    .await
+}
+
+/// Veritabanı kilidi yalnız anlık görüntü alınırken tutulur.
+#[tauri::command]
+pub async fn export_backup(app: AppHandle, path: String) -> Result<Exported, String> {
+    blocking(move || {
+        let _busy = BACKUP_BUSY.lock().unwrap_or_else(|e| e.into_inner());
+        let state = app.state::<AppState>();
+        let snapshot = backup::prepare_export(&*state.conn()?, &state.paths)?;
+        backup::write_backup(snapshot, std::path::Path::new(&path))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn pick_backup_file(app: AppHandle, window: WebviewWindow) -> Result<Option<String>, String> {
+    blocking(move || {
+        let mut dialog = app.dialog().file().set_parent(&window).add_filter("Photudy", &["zip"]);
+        if let Ok(dir) = app.path().download_dir().or_else(|_| app.path().home_dir()) {
+            dialog = dialog.set_directory(dir);
+        }
+        picked(dialog.blocking_pick_file())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn import_backup(app: AppHandle, path: String) -> Result<BackupSummary, String> {
+    blocking(move || {
+        let _busy = BACKUP_BUSY.lock().unwrap_or_else(|e| e.into_inner());
+        let state = app.state::<AppState>();
+        let unpacked = backup::read_backup(&state.paths, std::path::Path::new(&path))?;
+        let summary = backup::apply_backup(&mut *state.conn()?, &state.paths, unpacked)?;
+        sync_rules(&state, &app.state::<FocusManager>())?;
+        Ok(summary)
+    })
+    .await
 }

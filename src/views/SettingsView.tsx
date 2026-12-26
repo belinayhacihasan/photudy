@@ -17,46 +17,37 @@ interface Props {
 
 const DURATIONS = ["work", "short", "long"] as const;
 
-/** Geri yükleme sayfayı yeniler; başarı mesajı yenilemeden sonra gösterilir. */
-const FLASH_KEY = "photudy_restore_message";
-
 /** Metin değil anahtar saklanır: dil değişince bildirim de çevrilir. */
-type Notice = { key?: Key; params?: Params; error?: string };
+type Notice = { key?: Key; params?: Params; error?: string; missing?: number };
 
-function takeFlash(): Notice {
-  try {
-    const params = sessionStorage.getItem(FLASH_KEY);
-    return params ? { key: "settings.restored", params: JSON.parse(params) } : {};
-  } catch {
-    return {};
-  }
-}
+/** Süren dışa aktarma: sekme değişip geri gelinince sonucu (ve eksik dosya uyarısı) kaybolmasın. */
+let exporting: Promise<Notice> | null = null;
 
 export default function SettingsView({ theme, onChooseTheme, bubble, onChooseBubble }: Props) {
   const { t, lang, setLang } = useI18n();
-  const { settings } = useTimer();
+  const { settings, startedAt } = useTimer();
+  const studying = startedAt !== null;
   const [autoTts, setAutoTts] = useState(false);
   const [health, setHealth] = useState<Health | null>(null);
   const [paths, setPaths] = useState<AppPaths | null>(null);
-  const [pending, setPending] = useState<File | null>(null);
+  const [pending, setPending] = useState<{ name: string; source: string | File } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<Notice>(takeFlash);
+  /** null: yok; {}: sürüyor; key: bitti (kapatınca sayfa yenilenir). */
+  const [restored, setRestore] = useState<Notice | null>(null);
+  const [notice, setNotice] = useState<Notice>({});
   const fileInput = useRef<HTMLInputElement>(null);
 
   const fail = (e: unknown) => setNotice({ error: String(e) });
 
   useEffect(() => {
-    try {
-      sessionStorage.removeItem(FLASH_KEY);
-    } catch {
-      /* yok say */
-    }
     load();
     ipc.getSettings().then((all) => setAutoTts(all[AUTO_TTS_KEY] === "1"), fail);
     Promise.all([ipc.healthCheck(), ipc.getAppPaths()]).then(([h, p]) => {
       setHealth(h);
       setPaths(p);
     }, fail);
+    const running = exporting;
+    if (running) void run(async () => setNotice(await running));
   }, []);
 
   const run = async (action: () => Promise<void>) => {
@@ -72,22 +63,44 @@ export default function SettingsView({ theme, onChooseTheme, bubble, onChooseBub
 
   const backup = () =>
     run(async () => {
-      const saved = await ipc.exportBackup();
-      setNotice({ key: "settings.saved", params: { path: saved } });
+      const target = await ipc.pickBackupTarget();
+      if (!target) return;
+      exporting = ipc
+        .exportBackup(target)
+        .then(({ path, missing }): Notice => ({ key: "settings.saved", params: { path }, missing }))
+        .finally(() => (exporting = null));
+      setNotice(await exporting);
     });
 
-  const restore = (file: File) =>
+  const pickRestore = () => {
+    if (!isDesktop) return fileInput.current?.click();
+    void run(async () => {
+      const path = await ipc.pickBackupFile();
+      setPending(path ? { name: path.slice(path.lastIndexOf("/") + 1), source: path } : null);
+    });
+  };
+
+  const restore = (source: string | File) =>
     run(async () => {
       setPending(null);
-      const { counts } = await ipc.importBackup(new Uint8Array(await file.arrayBuffer()));
-      const summary = { books: counts.books ?? 0, cards: counts.flashcards ?? 0, tasks: counts.daily_tasks ?? 0 };
+      setRestore({});
       try {
-        sessionStorage.setItem(FLASH_KEY, JSON.stringify(summary));
-      } catch {
-        /* yok say */
+        const data = typeof source === "string" ? source : new Uint8Array(await source.arrayBuffer());
+        const { counts, missing } = await ipc.importBackup(data);
+        const params = { books: counts.books ?? 0, cards: counts.flashcards ?? 0, tasks: counts.daily_tasks ?? 0 };
+        setRestore({ key: "settings.restored", params, missing });
+      } catch (e) {
+        setRestore(null);
+        throw e;
       }
-      window.location.reload();
     });
+
+  const missingNote = (n?: number) =>
+    !!n && (
+      <p role="alert" className="rounded border border-amber-500 bg-amber-100 p-2 text-sm text-amber-900">
+        {t("settings.missingFiles", { n })}
+      </p>
+    );
 
   return (
     <div className="mx-auto grid max-w-5xl items-start gap-5 min-[860px]:grid-cols-2">
@@ -155,9 +168,10 @@ export default function SettingsView({ theme, onChooseTheme, bubble, onChooseBub
           <AeroButton variant="green" className="w-full" disabled={busy} onClick={() => void backup()}>
             {t("settings.backup", { ext: isDesktop ? ".zip" : ".json" })}
           </AeroButton>
-          <AeroButton variant="white" className="w-full" disabled={busy} onClick={() => fileInput.current?.click()}>
+          <AeroButton variant="white" className="w-full" disabled={busy || studying} onClick={pickRestore}>
             {t("settings.restore")}
           </AeroButton>
+          {studying && <p className="text-xs font-bold">{t("settings.restoreBlocked")}</p>}
           <input
             ref={fileInput}
             type="file"
@@ -165,7 +179,8 @@ export default function SettingsView({ theme, onChooseTheme, bubble, onChooseBub
             aria-label={t("settings.backupFile")}
             className="hidden"
             onChange={(e) => {
-              setPending(e.target.files?.[0] ?? null);
+              const file = e.target.files?.[0];
+              setPending(file ? { name: file.name, source: file } : null);
               setNotice({});
               e.target.value = "";
             }}
@@ -176,7 +191,7 @@ export default function SettingsView({ theme, onChooseTheme, bubble, onChooseBub
                 {t("settings.restoreQuestion", { name: pending.name })}
               </p>
               <div className="flex gap-2">
-                <AeroButton onClick={() => void restore(pending)}>{t("settings.restoreYes")}</AeroButton>
+                <AeroButton disabled={busy || studying} onClick={() => void restore(pending.source)}>{t("settings.restoreYes")}</AeroButton>
                 <AeroButton variant="white" onClick={() => setPending(null)}>
                   {t("common.cancel")}
                 </AeroButton>
@@ -188,6 +203,22 @@ export default function SettingsView({ theme, onChooseTheme, bubble, onChooseBub
               {t("settings.processing")}
             </p>
           )}
+          {restored && (
+            // Modal: eski arayüzden yeni verinin üstüne yazılmasın. Kapanınca her şey yeniden yüklenir.
+            <dialog
+              ref={(d) => {
+                if (d && !d.open) d.showModal();
+              }}
+              onCancel={(e) => e.preventDefault()}
+              onClose={() => window.location.reload()}
+              className="aero-inset m-auto max-w-md space-y-2 p-4 text-sm font-bold backdrop:bg-black/40"
+            >
+              <p role="status">{restored.key ? t(restored.key, restored.params) : t("settings.processing")}</p>
+              {missingNote(restored.missing)}
+              {restored.key && <AeroButton onClick={() => window.location.reload()}>{t("settings.continue")}</AeroButton>}
+            </dialog>
+          )}
+          {missingNote(notice.missing)}
           {(notice.key || notice.error) && (
             <p
               role={notice.error ? "alert" : "status"}

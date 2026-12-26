@@ -1,8 +1,8 @@
 //! Tam yedek: `.zip` = `manifest.json` + `photudy.db` + medya klasörlerindeki düz dosyalar.
 
 use std::collections::BTreeMap;
-use std::fs::{self, File, OpenOptions};
-use std::io::{self, Cursor, Read, Seek, Write};
+use std::fs::{self, File};
+use std::io::{self, BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 
 use rusqlite::{Connection, OpenFlags};
@@ -19,14 +19,24 @@ const DB_NAME: &str = "photudy.db";
 const MANIFEST: &str = "manifest.json";
 /// Zip bombasına karşı açılmış toplam boyut sınırı.
 const MAX_UNPACKED: u64 = 8 * 1024 * 1024 * 1024;
-const COUNTED: [&str; 8] = [
+/// `schema_migrations` dışındaki tüm tablolar.
+const COUNTED: [&str; 17] = [
+    "app_settings",
     "books",
     "calendar_events",
     "daily_tasks",
+    "flashcard_decks",
+    "flashcard_reviews",
     "flashcards",
+    "focus_rules",
     "notebook_pages",
+    "notebooks",
+    "photon_messages",
+    "photon_mood_logs",
     "pomodoro_sessions",
+    "school_links",
     "school_photos",
+    "school_profile",
     "study_events",
 ];
 
@@ -43,6 +53,14 @@ pub struct BackupSummary {
     pub exported_at: String,
     pub schema_version: i64,
     pub counts: BTreeMap<String, i64>,
+    /// Veritabanında kayıtlı olup dosyası bulunmayan kitap/fotoğraf sayısı.
+    pub missing: usize,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Exported {
+    pub path: String,
+    pub missing: usize,
 }
 
 fn text(e: impl std::fmt::Display) -> String {
@@ -114,10 +132,40 @@ fn snapshot(conn: &Connection, to: &Path) -> Result<(), String> {
     conn.execute("VACUUM INTO ?1", [to]).map(drop).map_err(err)
 }
 
-pub fn export_backup<W: Write + Seek>(conn: &Connection, paths: &AppPaths, out: W) -> Result<W, String> {
+fn missing_files(conn: &Connection, root: &Path) -> Result<usize, String> {
+    let mut missing = 0;
+    for (table, dir) in [("books", "pdfs"), ("school_photos", "school-photos")] {
+        let mut stmt = conn.prepare(&format!("SELECT file_path FROM {table}")).map_err(err)?;
+        for name in stmt.query_map([], |r| r.get::<_, String>(0)).map_err(err)? {
+            let name = name.map_err(err)?;
+            missing += usize::from(!(allowed(dir, &name) && root.join(dir).join(&name).is_file()));
+        }
+    }
+    Ok(missing)
+}
+
+/// Yedeğin anlık görüntüsü; artık veritabanı bağlantısı gerekmez.
+pub struct Snapshot {
+    staging: Staging,
+    manifest: Manifest,
+    base: PathBuf,
+    missing: usize,
+}
+
+/// Veritabanı kilidi altında çalışır, kısadır: DB kopyası + medya dosyalarına sert bağ
+/// (yedek yazılırken silinen kitap yine yedeğe girer).
+pub fn prepare_export(conn: &Connection, paths: &AppPaths) -> Result<Snapshot, String> {
     let staging = Staging::new(&paths.base)?;
-    let db_copy = staging.0.join(DB_NAME);
-    snapshot(conn, &db_copy)?;
+    snapshot(conn, &staging.0.join(DB_NAME))?;
+    for dir in MEDIA {
+        fs::create_dir(staging.0.join(dir)).map_err(text)?;
+        for name in media_files(&paths.base, dir)? {
+            let (from, to) = (paths.base.join(dir).join(&name), staging.0.join(dir).join(&name));
+            if fs::hard_link(&from, &to).is_err() {
+                fs::copy(&from, &to).map_err(text)?;
+            }
+        }
+    }
     let manifest = Manifest {
         app: "photudy".into(),
         schema_version: db::health(conn).map_err(err)?.schema_version,
@@ -126,56 +174,71 @@ pub fn export_backup<W: Write + Seek>(conn: &Connection, paths: &AppPaths, out: 
             .map_err(err)?,
         counts: counts(conn)?,
     };
+    let missing = missing_files(conn, &staging.0)?;
+    Ok(Snapshot { staging, manifest, base: paths.base.clone(), missing })
+}
 
-    let packed = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
-    // PDF/görsel/model zaten sıkışık: olduğu gibi sakla.
-    let stored = SimpleFileOptions::default()
-        .compression_method(CompressionMethod::Stored)
+fn write_zip(snap: &Snapshot, out: File) -> Result<(), String> {
+    let packed = SimpleFileOptions::default()
+        .compression_method(CompressionMethod::Deflated)
         .large_file(true);
-    let mut zip = ZipWriter::new(out);
+    // PDF/görsel/model zaten sıkışık: olduğu gibi sakla.
+    let stored = packed.compression_method(CompressionMethod::Stored);
+    let mut zip = ZipWriter::new(BufWriter::new(out));
     zip.start_file(MANIFEST, packed).map_err(text)?;
-    zip.write_all(&serde_json::to_vec_pretty(&manifest).map_err(text)?).map_err(text)?;
-    zip.start_file(DB_NAME, packed.large_file(true)).map_err(text)?;
-    io::copy(&mut File::open(&db_copy).map_err(text)?, &mut zip).map_err(text)?;
+    zip.write_all(&serde_json::to_vec_pretty(&snap.manifest).map_err(text)?).map_err(text)?;
+    let from = &snap.staging.0;
+    zip.start_file(DB_NAME, packed).map_err(text)?;
+    io::copy(&mut File::open(from.join(DB_NAME)).map_err(text)?, &mut zip).map_err(text)?;
     for dir in MEDIA {
-        for name in media_files(&paths.base, dir)? {
+        for name in media_files(from, dir)? {
             zip.start_file(format!("{dir}/{name}"), stored).map_err(text)?;
-            let mut file = File::open(paths.base.join(dir).join(&name)).map_err(text)?;
+            let mut file = File::open(from.join(dir).join(&name)).map_err(text)?;
             io::copy(&mut file, &mut zip).map_err(text)?;
         }
     }
-    zip.finish().map_err(text)
+    let file = zip.finish().map_err(text)?.into_inner().map_err(text)?;
+    file.sync_all().map_err(text)
 }
 
-/// `photudy-yedek-YYYY-AA-GG.zip`; var olan dosyanın üstüne yazmaz.
-pub fn export_to_dir(conn: &Connection, paths: &AppPaths, dir: &Path) -> Result<PathBuf, String> {
-    fs::create_dir_all(dir).map_err(text)?;
-    let date: String = conn
-        .query_row("SELECT date('now','localtime')", [], |r| r.get(0))
-        .map_err(err)?;
-    for n in 1..1000 {
-        let suffix = if n == 1 { String::new() } else { format!("-{n}") };
-        let path = dir.join(format!("photudy-yedek-{date}{suffix}.zip"));
-        let file = match OpenOptions::new().write(true).create_new(true).open(&path) {
-            Ok(file) => file,
-            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
-            Err(e) => return Err(text(e)),
-        };
-        return match export_backup(conn, paths, file).and_then(|f| f.sync_all().map_err(text)) {
-            Ok(()) => Ok(path),
-            Err(e) => {
-                let _ = fs::remove_file(&path);
-                Err(e)
-            }
-        };
+/// Önce geçici ada yazar, bitince yeniden adlandırır: yarım yedek dosyası kalmaz.
+/// Üstüne yazma onayını dosya penceresi sorar.
+pub fn write_backup(snap: Snapshot, target: &Path) -> Result<Exported, String> {
+    let (Some(parent), Some(name)) = (target.parent(), target.file_name().and_then(|n| n.to_str())) else {
+        return Err("Geçersiz dosya yolu".into());
+    };
+    if !target.is_absolute() || !name.ends_with(".zip") {
+        return Err("Geçersiz dosya yolu".into());
     }
-    Err("Benzersiz yedek adı üretilemedi".into())
+    // Canlı verinin üstüne yazılmasın.
+    if parent.canonicalize().map_err(text)?.starts_with(snap.base.canonicalize().map_err(text)?) {
+        return Err("Yedek, uygulamanın veri klasörüne kaydedilemez".into());
+    }
+    let part = parent.join(format!(".{name}.{}.part", std::process::id()));
+    let done = File::create(&part)
+        .map_err(text)
+        .and_then(|out| write_zip(&snap, out))
+        .and_then(|()| fs::rename(&part, target).map_err(text));
+    if let Err(e) = done {
+        let _ = fs::remove_file(&part);
+        return Err(e);
+    }
+    Ok(Exported { path: target.display().to_string(), missing: snap.missing })
 }
 
-/// Arşivi doğrulayarak `staging` içine açar; tek bir şüpheli girdi tüm yedeği reddettirir.
-fn unpack(bytes: &[u8], staging: &Path) -> Result<Manifest, String> {
+/// Açılıp doğrulanmış, henüz uygulanmamış yedek.
+pub struct Unpacked {
+    staging: Staging,
+    manifest: Manifest,
+}
+
+/// Arşivi doğrulayarak geçici dizine akışla açar (RAM'e alınmaz); tek bir şüpheli girdi
+/// tüm yedeği reddettirir. Veritabanı bağlantısı gerekmez.
+pub fn read_backup(paths: &AppPaths, source: &Path) -> Result<Unpacked, String> {
     let invalid = |why: &str| format!("Geçersiz yedek dosyası: {why}");
-    let mut zip = ZipArchive::new(Cursor::new(bytes)).map_err(|_| invalid("zip okunamadı"))?;
+    let source = File::open(source).map_err(text)?;
+    let staging = Staging::new(&paths.base)?;
+    let mut zip = ZipArchive::new(BufReader::new(source)).map_err(|_| invalid("zip okunamadı"))?;
     let manifest: Manifest = {
         let file = zip.by_name(MANIFEST).map_err(|_| invalid("manifest.json yok"))?;
         serde_json::from_reader(file.take(1 << 20)).map_err(|_| invalid("manifest.json bozuk"))?
@@ -184,7 +247,7 @@ fn unpack(bytes: &[u8], staging: &Path) -> Result<Manifest, String> {
         return Err(invalid("Photudy yedeği değil"));
     }
     for dir in MEDIA {
-        fs::create_dir_all(staging.join(dir)).map_err(text)?;
+        fs::create_dir_all(staging.0.join(dir)).map_err(text)?;
     }
     let mut left = MAX_UNPACKED;
     let mut has_db = false;
@@ -199,7 +262,7 @@ fn unpack(bytes: &[u8], staging: &Path) -> Result<Manifest, String> {
             return Err(invalid(&format!("izin verilmeyen girdi: {name}")));
         }
         has_db |= name == DB_NAME;
-        let mut out = File::create_new(staging.join(&name)).map_err(text)?;
+        let mut out = File::create_new(staging.0.join(&name)).map_err(text)?;
         // CRC uyuşmazlığı burada hata verir.
         let written = io::copy(&mut file.take(left + 1), &mut out).map_err(|_| invalid("dosya bozuk"))?;
         left = left.checked_sub(written).ok_or_else(|| invalid("çok büyük"))?;
@@ -207,7 +270,8 @@ fn unpack(bytes: &[u8], staging: &Path) -> Result<Manifest, String> {
     if !has_db {
         return Err(invalid("veritabanı yok"));
     }
-    Ok(manifest)
+    check_db(&staging.0.join(DB_NAME))?;
+    Ok(Unpacked { staging, manifest })
 }
 
 /// Bütünlük + sürüm denetimi; eski sürüm yedek geçici kopyada güncellenir.
@@ -264,11 +328,9 @@ impl Drop for Moves {
 
 /// Doğrulanmış yedeği etkin veritabanı ve medya klasörlerinin yerine koyar. Önceki veriler
 /// `photudy.db.pre-restore.bak` ve `pre-restore-media/` içinde kalır (bir sonraki geri yüklemeye dek).
-pub fn import_backup(conn: &mut Connection, paths: &AppPaths, bytes: &[u8]) -> Result<BackupSummary, String> {
-    let staging = Staging::new(&paths.base)?;
-    let manifest = unpack(bytes, &staging.0)?;
+pub fn apply_backup(conn: &mut Connection, paths: &AppPaths, unpacked: Unpacked) -> Result<BackupSummary, String> {
+    let Unpacked { staging, manifest } = unpacked;
     let new_db = staging.0.join(DB_NAME);
-    check_db(&new_db)?;
 
     let bak = paths.base.join("photudy.db.pre-restore.bak");
     let fresh_bak = staging.0.join("current.db");
@@ -306,6 +368,7 @@ pub fn import_backup(conn: &mut Connection, paths: &AppPaths, bytes: &[u8]) -> R
         exported_at: manifest.exported_at,
         schema_version: db::health(conn).map_err(err)?.schema_version,
         counts: counts(conn)?,
+        missing: missing_files(conn, &paths.base)?,
     })
 }
 
@@ -321,12 +384,30 @@ mod tests {
         (tmp, paths, conn)
     }
 
+    fn export_to(conn: &Connection, paths: &AppPaths, target: &Path) -> Result<Exported, String> {
+        write_backup(prepare_export(conn, paths)?, target)
+    }
+
     fn export(conn: &Connection, paths: &AppPaths) -> Vec<u8> {
-        export_backup(conn, paths, Cursor::new(Vec::new())).unwrap().into_inner()
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("y.zip");
+        export_to(conn, paths, &target).unwrap();
+        fs::read(target).unwrap()
+    }
+
+    fn import_from(conn: &mut Connection, paths: &AppPaths, source: &Path) -> Result<BackupSummary, String> {
+        let unpacked = read_backup(paths, source)?;
+        apply_backup(conn, paths, unpacked)
+    }
+
+    fn import(conn: &mut Connection, paths: &AppPaths, bytes: &[u8]) -> Result<BackupSummary, String> {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("y.zip"), bytes).unwrap();
+        import_from(conn, paths, &dir.path().join("y.zip"))
     }
 
     fn zip_of(entries: &[(&str, &[u8])]) -> Vec<u8> {
-        let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+        let mut zip = ZipWriter::new(std::io::Cursor::new(Vec::new()));
         for (name, body) in entries {
             zip.start_file(*name, SimpleFileOptions::default()).unwrap();
             zip.write_all(body).unwrap();
@@ -358,7 +439,7 @@ mod tests {
         fs::write(dst.pdfs.join("eski.pdf"), b"eski").unwrap();
         fs::create_dir(dst.tts_models.join("piper")).unwrap();
         fs::write(dst.tts_models.join("piper/piper"), b"bin").unwrap();
-        let summary = import_backup(&mut other, &dst, &bytes).unwrap();
+        let summary = import(&mut other, &dst, &bytes).unwrap();
 
         assert_eq!(summary.counts["books"], 1);
         assert_eq!(summary.counts["school_photos"], 1);
@@ -386,7 +467,7 @@ mod tests {
         let (_a, src, conn) = app(); // v0.1.0: `focus_presets_seeded` yok
         let bytes = export(&conn, &src);
         let (_b, dst, mut other) = app();
-        import_backup(&mut other, &dst, &bytes).unwrap();
+        import(&mut other, &dst, &bytes).unwrap();
         let count = |c: &Connection| pomodoro::list_rules(c).unwrap().len();
         let seeded = count(&other);
         assert!(seeded > 0);
@@ -410,10 +491,108 @@ mod tests {
             zip_of(&[(MANIFEST, GOOD_MANIFEST), (DB_NAME, b"bozuk veritabani")]),
         ];
         for (i, bytes) in cases.iter().enumerate() {
-            assert!(import_backup(&mut conn, &paths, bytes).is_err(), "durum {i}");
+            assert!(import(&mut conn, &paths, bytes).is_err(), "durum {i}");
         }
         assert!(!tmp.path().join("evil").exists() && !tmp.path().parent().unwrap().join("evil").exists());
         assert_eq!(db::get_settings(&conn).unwrap()["keep"], "1");
         assert!(paths.pdfs.join("keep.pdf").exists());
+    }
+
+    #[test]
+    fn v010_backup_opens() {
+        let tmp = tempfile::tempdir().unwrap();
+        let old = Connection::open(tmp.path().join(DB_NAME)).unwrap();
+        old.execute_batch(db::MIGRATIONS[0]).unwrap();
+        old.execute_batch(
+            "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT '');
+             INSERT INTO schema_migrations (version) VALUES (1);
+             INSERT INTO books (title, file_path, last_page) VALUES ('Fizik', 'f.pdf', 9);",
+        )
+        .unwrap();
+        drop(old);
+        let db_bytes = fs::read(tmp.path().join(DB_NAME)).unwrap();
+        let bytes = zip_of(&[(MANIFEST, GOOD_MANIFEST), (DB_NAME, &db_bytes), ("pdfs/f.pdf", b"%PDF-1.4")]);
+        let (_b, dst, mut conn) = app();
+        let summary = import(&mut conn, &dst, &bytes).unwrap();
+        assert_eq!((summary.schema_version, summary.counts["books"], summary.counts["photon_messages"], summary.missing), (2, 1, 0, 0));
+    }
+
+    #[test]
+    fn missing_files_are_counted_and_target_is_guarded() {
+        let (_a, src, conn) = app();
+        conn.execute_batch(
+            "INSERT INTO books (title, file_path) VALUES ('Kayıp', 'yok.pdf');
+             INSERT INTO school_photos (file_path) VALUES ('yok.png');",
+        )
+        .unwrap();
+        let out = tempfile::tempdir().unwrap();
+        let target = out.path().join("y.zip");
+        fs::write(&target, b"eski").unwrap(); // üstüne yazma pencerede onaylandı
+        assert_eq!(export_to(&conn, &src, &target).unwrap().missing, 2);
+        let (_b, dst, mut other) = app();
+        assert_eq!(import_from(&mut other, &dst, &target).unwrap().missing, 2);
+        for bad in [src.base.join("y.zip"), src.pdfs.join("y.zip"), out.path().join("y.db"), "y.zip".into(), out.path().join("yok/y.zip")] {
+            assert!(export_to(&conn, &src, &bad).is_err(), "{bad:?}");
+        }
+        // Yazma yarıda kalırsa ne yarım dosya ne eski yedeğin kaybı olur.
+        fs::create_dir(out.path().join("klasor.zip")).unwrap();
+        assert!(export_to(&conn, &src, &out.path().join("klasor.zip")).is_err());
+        let left: Vec<_> = fs::read_dir(out.path()).unwrap().map(|e| e.unwrap().file_name()).collect();
+        assert_eq!(left.len(), 2, "{left:?}");
+        assert!(!src.base.join(".backup-tmp").exists());
+    }
+
+    #[test]
+    fn truncated_or_corrupt_backup_changes_nothing() {
+        let (_a, src, conn) = app();
+        fs::write(src.pdfs.join("a.pdf"), vec![7u8; 100_000]).unwrap();
+        let good = export(&conn, &src);
+        let (_b, dst, mut other) = app();
+        db::set_setting(&other, "keep", "1").unwrap();
+        fs::write(dst.pdfs.join("keep.pdf"), b"keep").unwrap();
+        let mut flipped = good.clone();
+        let at = flipped.windows(8).position(|w| w == [7; 8]).unwrap();
+        flipped[at] = 8; // CRC uyuşmaz
+        for bytes in [&good[..good.len() / 2], &good[..good.len() - 10], &flipped] {
+            assert!(import(&mut other, &dst, bytes).is_err());
+        }
+        assert_eq!(db::get_settings(&other).unwrap()["keep"], "1");
+        assert!(dst.pdfs.join("keep.pdf").exists() && !dst.pdfs.join("a.pdf").exists());
+        assert!(!dst.base.join(".backup-tmp").exists());
+    }
+
+    /// `cargo test --release big_backup -- --ignored --nocapture`
+    #[test]
+    #[ignore = "300 MB disk yazar; elle çalıştırılır"]
+    fn big_backup_roundtrip() {
+        let rss = || {
+            let status = fs::read_to_string("/proc/self/status").unwrap();
+            status.lines().find(|l| l.starts_with("VmHWM")).unwrap().to_string()
+        };
+        let sha = |p: &Path| {
+            let out = std::process::Command::new("sha256sum").arg(p).output().unwrap();
+            String::from_utf8(out.stdout).unwrap()[..64].to_string()
+        };
+        let (_a, src, conn) = app();
+        let pdf = src.pdfs.join("buyuk.pdf");
+        let mut random = File::open("/dev/urandom").unwrap().take(320 << 20);
+        let mut file = File::create(&pdf).unwrap();
+        file.write_all(b"%PDF-1.7\n").unwrap();
+        io::copy(&mut random, &mut file).unwrap();
+        conn.execute("INSERT INTO books (title, file_path, last_page) VALUES ('Büyük', 'buyuk.pdf', 77)", []).unwrap();
+        pomodoro::seed_presets(&conn).unwrap(); // gerçek uygulama açılışta ekler
+        let out = tempfile::tempdir().unwrap();
+        let target = out.path().join("y.zip");
+        let before = rss();
+        let start = std::time::Instant::now();
+        export_to(&conn, &src, &target).unwrap();
+        println!("dışa: {:?}", start.elapsed());
+        let (_b, dst, mut other) = app();
+        let start = std::time::Instant::now();
+        let summary = import_from(&mut other, &dst, &target).unwrap();
+        println!("içe: {:?}; tepe RAM önce [{before}] sonra [{}]", start.elapsed(), rss());
+        assert_eq!(summary.counts, counts(&conn).unwrap());
+        assert_eq!(sha(&dst.pdfs.join("buyuk.pdf")), sha(&pdf));
+        assert_eq!(summary.missing, 0);
     }
 }

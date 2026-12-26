@@ -1,7 +1,7 @@
 //! Dr. Pengino Po Photon'un gerçek çalışma bağlamı ve ruh hali kayıtları.
 
-use rusqlite::{params, Connection, OptionalExtension};
-use serde::Serialize;
+use rusqlite::{params, Connection, OptionalExtension, Row};
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::db::{self, err, StudyEvent};
@@ -55,6 +55,65 @@ pub struct MoodLog {
     pub response_id: Option<String>,
     pub micro_action_done: bool,
     pub created_at: String,
+}
+
+/// Sohbet satırı: metin değil veri (`kind` + `payload_json`); arayüz güncel dilde çizer.
+#[derive(Debug, Serialize)]
+pub struct PhotonMessage {
+    pub id: i64,
+    pub me: bool,
+    pub kind: String,
+    pub payload_json: String,
+    pub created_at: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct NewMessage {
+    pub me: bool,
+    pub kind: String,
+    pub payload_json: String,
+}
+
+const MESSAGE_COLUMNS: &str = "id, me, kind, payload_json, created_at";
+
+fn message_row(r: &Row) -> rusqlite::Result<PhotonMessage> {
+    Ok(PhotonMessage {
+        id: r.get(0)?,
+        me: r.get(1)?,
+        kind: r.get(2)?,
+        payload_json: r.get(3)?,
+        created_at: r.get(4)?,
+    })
+}
+
+/// Hepsi tek işlemde: biri geçersizse hiçbiri yazılmaz.
+pub fn add_messages(conn: &Connection, messages: &[NewMessage]) -> Result<Vec<PhotonMessage>, String> {
+    let tx = conn.unchecked_transaction().map_err(err)?;
+    let sql = format!("INSERT INTO photon_messages (me, kind, payload_json) VALUES (?1, ?2, ?3) RETURNING {MESSAGE_COLUMNS}");
+    let mut saved = Vec::with_capacity(messages.len());
+    for m in messages {
+        if m.kind.trim().is_empty() {
+            return Err("Mesaj türü boş olamaz".into());
+        }
+        if !serde_json::from_str::<serde_json::Value>(&m.payload_json).is_ok_and(|v| v.is_object()) {
+            return Err("Mesaj içeriği geçerli JSON nesnesi olmalı".into());
+        }
+        saved.push(tx.query_row(&sql, params![m.me, m.kind, m.payload_json], message_row).map_err(err)?);
+    }
+    tx.commit().map_err(err)?;
+    Ok(saved)
+}
+
+/// En yeni `limit` kayıt (`before_id`'den eski), eskiden yeniye sıralı.
+pub fn list_messages(conn: &Connection, before_id: Option<i64>, limit: i64) -> Result<Vec<PhotonMessage>, String> {
+    let sql = format!(
+        "SELECT {MESSAGE_COLUMNS} FROM photon_messages WHERE ?1 IS NULL OR id < ?1 ORDER BY id DESC LIMIT ?2"
+    );
+    let mut stmt = conn.prepare(&sql).map_err(err)?;
+    let found = stmt.query_map(params![before_id, limit.clamp(1, 200)], message_row).map_err(err)?;
+    let mut list: Vec<_> = found.collect::<rusqlite::Result<_>>().map_err(err)?;
+    list.reverse();
+    Ok(list)
 }
 
 #[derive(Debug, Serialize)]
@@ -322,5 +381,20 @@ mod tests {
         assert_eq!(after.moods.len(), 1);
         let types: Vec<_> = after.events.iter().map(|e| e.event_type.as_str()).collect();
         assert_eq!(types, ["photon_micro_action_done", "photon_mood_checked"]);
+    }
+
+    #[test]
+    fn messages_are_saved_atomically_and_paged() {
+        let (_tmp, conn) = temp_db();
+        let msg = |kind: &str, payload: &str| NewMessage { me: true, kind: kind.into(), payload_json: payload.into() };
+        let many: Vec<_> = (0..250).map(|n| msg("k", &format!("{{\"n\":{n}}}"))).collect();
+        assert_eq!(add_messages(&conn, &many).unwrap().len(), 250);
+        for bad in [msg(" ", "{}"), msg("k", "[1]"), msg("k", "bozuk")] {
+            assert!(add_messages(&conn, &[msg("k", "{}"), bad]).is_err());
+        }
+        let last = list_messages(&conn, None, 1000).unwrap();
+        assert_eq!((last.len(), last[0].id, last[199].id), (200, 51, 250), "bozuk grup hiç yazılmadı");
+        let older = list_messages(&conn, Some(51), 0).unwrap();
+        assert_eq!((older.len(), older[0].id, older[0].me), (1, 50, true));
     }
 }

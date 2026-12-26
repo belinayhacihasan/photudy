@@ -264,6 +264,14 @@ export interface PhotonContext {
   momentum: { score: number; band: EnergyBand };
 }
 
+export interface PhotonMessage {
+  id: number;
+  me: boolean;
+  kind: string;
+  payload_json: string;
+  created_at: string;
+}
+
 export interface SchoolProfile {
   university_name: string;
   department: string;
@@ -320,6 +328,7 @@ interface Store {
   pomodoro: PomodoroSession[];
   rules: FocusRule[];
   moods: MoodLog[];
+  photonMessages: PhotonMessage[];
   profile: SchoolProfile;
   links: SchoolLink[];
   photos: SchoolPhoto[];
@@ -329,7 +338,7 @@ interface Store {
 }
 
 const STORE_KEY = "photudy_mock";
-const emptyStore = (): Store => ({ settings: {}, events: [], calendar: [], tasks: [], books: [], notebooks: [], pages: [], decks: [], cards: [], reviews: [], pomodoro: [], rules: [], moods: [], profile: { university_name: "", department: "", student_name: "" }, links: [], photos: [], nextId: 1, seeded: false });
+const emptyStore = (): Store => ({ settings: {}, events: [], calendar: [], tasks: [], books: [], notebooks: [], pages: [], decks: [], cards: [], reviews: [], pomodoro: [], rules: [], moods: [], photonMessages: [], profile: { university_name: "", department: "", student_name: "" }, links: [], photos: [], nextId: 1, seeded: false });
 let memory = emptyStore();
 
 function read(): Store {
@@ -664,6 +673,13 @@ export interface BackupSummary {
   exported_at: string;
   schema_version: number;
   counts: Record<string, number>;
+  /** Kayıtlı olup dosyası bulunmayan kitap/fotoğraf sayısı. */
+  missing: number;
+}
+
+export interface Exported {
+  path: string;
+  missing: number;
 }
 
 /** Flashcard otomatik seslendirme tercihi (`app_settings`). */
@@ -671,7 +687,7 @@ export const AUTO_TTS_KEY = "flashcard_auto_tts";
 
 // --- Tarayıcı yedeği: localStorage + IndexedDB tek JSON dosyasında ---
 
-const BACKUP_KEYS = [STORE_KEY, "theme"];
+const BACKUP_KEYS = [STORE_KEY, "theme", "photudy_lang"];
 
 function toBase64(bytes: Uint8Array): string {
   let binary = "";
@@ -681,17 +697,18 @@ function toBase64(bytes: Uint8Array): string {
 
 const fromBase64 = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 
-async function mockExportBackup(): Promise<string> {
+const mockBackupName = () => `photudy-backup-${today()}.json`;
+
+async function mockExportBackup(name: string): Promise<Exported> {
   const keys = await pdfStore("readonly", (st) => st.getAllKeys());
   const files: [IDBValidKey, string][] = [];
   for (const key of keys) files.push([key, toBase64(await pdfStore<Uint8Array>("readonly", (st) => st.get(key)))]);
   const storage = Object.fromEntries(BACKUP_KEYS.map((k) => [k, localStorage.getItem(k)]));
-  const name = `photudy-yedek-${today()}.json`;
   const url = URL.createObjectURL(new Blob([JSON.stringify({ app: "photudy", exported_at: now(), storage, files })], { type: "application/json" }));
   const link = Object.assign(document.createElement("a"), { href: url, download: name });
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  return name;
+  return { path: name, missing: 0 };
 }
 
 async function mockImportBackup(bytes: Uint8Array): Promise<BackupSummary> {
@@ -725,15 +742,28 @@ async function mockImportBackup(bytes: Uint8Array): Promise<BackupSummary> {
   return {
     exported_at: data.exported_at ?? "",
     schema_version: 0,
+    missing: 0,
     counts: { books: store.books.length, flashcards: store.cards.length, daily_tasks: store.tasks.length, notebook_pages: store.pages.length },
   };
 }
 
 export const ipc = {
-  /** Masaüstü: İndirilenler'e `.zip`; tarayıcı: `.json` indirir. Kaydedilen yolu/adı döner. */
-  exportBackup: (): Promise<string> => (isDesktop ? invoke<string>("export_backup") : mockExportBackup()),
-  importBackup: (bytes: Uint8Array): Promise<BackupSummary> =>
-    isDesktop ? invoke<BackupSummary>("import_backup", bytes) : mockImportBackup(bytes),
+  /** Yedek hedefi: masaüstünde "farklı kaydet" penceresi (vazgeçilirse null), tarayıcıda indirme adı. */
+  pickBackupTarget: () => call<string | null>("pick_backup_target", {}, mockBackupName),
+  /** Masaüstü: `.zip` dosyaya yazar; tarayıcı: `.json` indirir. */
+  exportBackup: (path: string): Promise<Exported> =>
+    isDesktop ? invoke<Exported>("export_backup", { path }) : mockExportBackup(path),
+  /** Yalnız masaüstü; tarayıcıda dosya `<input type="file">` ile seçilir. */
+  pickBackupFile: () => invoke<string | null>("pick_backup_file"),
+  /** Masaüstü: dosya yolu (zip WebView'a alınmaz); tarayıcı: `.json` baytları. */
+  importBackup: async (source: string | Uint8Array): Promise<BackupSummary> => {
+    if (typeof source !== "string") return mockImportBackup(source);
+    const summary = await invoke<BackupSummary>("import_backup", { path: source });
+    // Eski yerel kopya, yedekten gelen tema/dili ezmesin (sayfa yenilenince DB'den okunur).
+    localStorage.removeItem("theme");
+    localStorage.removeItem("photudy_lang");
+    return summary;
+  },
 
   getPhotonContext: () => call<PhotonContext>("get_photon_context", {}, () => mockContext(read())),
   logPhotonMood: (mood: string, responseId: string) =>
@@ -755,6 +785,20 @@ export const ipc = {
         }
         return row;
       }),
+    ),
+
+  addPhotonMessages: (messages: Omit<PhotonMessage, "id" | "created_at">[]) =>
+    call<PhotonMessage[]>("add_photon_messages", { messages }, () =>
+      write((s) => {
+        const rows = messages.map((m) => ({ ...m, id: s.nextId++, created_at: now() }));
+        s.photonMessages.push(...rows);
+        return rows;
+      }),
+    ),
+  /** En yeni `limit` kayıt (`beforeId` verilirse ondan eskiler), eskiden yeniye. */
+  listPhotonMessages: (beforeId: number | null, limit: number) =>
+    call<PhotonMessage[]>("list_photon_messages", { beforeId, limit }, () =>
+      read().photonMessages.filter((m) => beforeId === null || m.id < beforeId).slice(-limit),
     ),
 
   getSchoolProfile: () => call<SchoolProfile>("get_school_profile", {}, () => read().profile),

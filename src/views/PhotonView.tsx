@@ -1,7 +1,7 @@
-import { translate, useI18n, type Key } from "../lib/i18n";
+import { useI18n } from "../lib/i18n";
 import { translateMessage } from "../lib/errors";
 import { MessageCircle } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import AeroButton from "../components/aero/AeroButton";
 import AeroProgressBar from "../components/aero/AeroProgressBar";
 import AeroWindow from "../components/aero/AeroWindow";
@@ -9,20 +9,34 @@ import BiographyModal from "../components/photon/BiographyModal";
 import ToolsWindow, { type ToolTab } from "../components/photon/ToolsWindow";
 import { ANECDOTES } from "../features/photon/anecdotes";
 import { DrPhotonChibi, DrPhotonPortrait } from "../features/photon/DrPhotonAvatar";
-import { greeting, pickIndex, report, type Turn } from "../features/photon/engine";
+import { greeting, mine, pickIndex, render, report, type Draft } from "../features/photon/engine";
 import { MOODS, type MoodId } from "../features/photon/moods";
 import { TACTICS } from "../features/photon/tactics";
-import { ipc, type PhotonContext } from "../lib/ipc";
+import { formatDay, today, toKey } from "../lib/date";
+import { ipc, type PhotonContext, type PhotonMessage } from "../lib/ipc";
 
-const mine = (key: Key): Turn => (lang) => ({ me: true, text: translate(lang, key) });
+const PAGE = 50;
+const toRow = ({ me, kind, payload }: Draft) => ({ me, kind, payload_json: JSON.stringify(payload) });
+let localId = 0; // kaydedilemeyen satırlar: eksi kimlik, yalnız ekranda
 
-// Sekme değişince sohbet kaybolmasın (yalnızca uygulama açıkken).
-let history: Turn[] = [];
+// Selam günde bir kez; StrictMode'un çift çağrısı aynı sözü paylaşır.
+let greetingNow: Promise<void> | null = null;
+const greet = () =>
+  (greetingNow ??= (async () => {
+    if ((await ipc.getSettings()).photon_greeted === today()) return;
+    const [c, p] = await Promise.all([ipc.getPhotonContext(), ipc.getSchoolProfile()]);
+    await ipc.addPhotonMessages(greeting(c, p.student_name).map(toRow));
+    await ipc.setSetting("photon_greeted", today());
+  })().finally(() => {
+    greetingNow = null;
+  }));
 
 export default function PhotonView() {
   const { t, lang } = useI18n();
   const [context, setContext] = useState<PhotonContext | null>(null);
-  const [lines, setLines] = useState(history);
+  const [messages, setMessages] = useState<PhotonMessage[]>([]);
+  const [hasEarlier, setHasEarlier] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [talk, setTalk] = useState(0);
   const [tab, setTab] = useState<ToolTab>("mood");
   const [current, setCurrent] = useState<{ moodId: MoodId; reply: number; done: boolean; logId: number } | null>(null);
@@ -30,12 +44,34 @@ export default function PhotonView() {
   const [bioOpen, setBioOpen] = useState(false);
   const log = useRef<HTMLUListElement>(null);
   const busy = useRef(false);
+  /** Eskiler eklenirken alttan uzaklık; kaydırma zıplamasın. */
+  const keep = useRef<number | null>(null);
 
-  const say = useCallback((...added: Turn[]) => {
-    history = [...history, ...added].slice(-80);
-    setLines(history);
+  /** Kaydeder ve gösterir; kayıt hatası sohbeti durdurmaz. */
+  const say = useCallback(async (...drafts: Draft[]) => {
+    const rows = drafts.map(toRow);
+    let added: PhotonMessage[];
+    try {
+      added = await ipc.addPhotonMessages(rows);
+      setSaveError("");
+    } catch (e) {
+      setSaveError(String(e));
+      added = rows.map((r) => ({ ...r, id: --localId, created_at: new Date().toISOString() }));
+    }
+    setMessages((m) => [...m, ...added]);
     setTalk((n) => n + 1);
   }, []);
+
+  const earlier = () =>
+    act(async () => {
+      const first = messages.find((m) => m.id > 0);
+      if (!first) return;
+      const rows = await ipc.listPhotonMessages(first.id, PAGE + 1);
+      const el = log.current;
+      if (el) keep.current = el.scrollHeight - el.scrollTop;
+      setHasEarlier(rows.length > PAGE);
+      setMessages((m) => [...rows.slice(-PAGE), ...m]);
+    });
 
   const refresh = useCallback(async () => {
     const c = await ipc.getPhotonContext();
@@ -59,47 +95,43 @@ export default function PhotonView() {
 
   useEffect(() => {
     let stale = false;
-    Promise.all([refresh(), ipc.getSchoolProfile()]).then(
-      ([c, p]) => {
-        if (!stale && !history.length) say(...greeting(c, p.student_name));
-      },
-      (e) => !stale && setError(String(e)),
-    );
+    const fail = (e: unknown) => !stale && setError(String(e));
+    refresh().catch(fail);
+    greet()
+      .catch((e) => !stale && setSaveError(String(e)))
+      .then(() => ipc.listPhotonMessages(null, PAGE + 1))
+      .then((rows) => {
+        if (stale) return;
+        setHasEarlier(rows.length > PAGE);
+        // Yükleme bitmeden söylenenler kaybolmasın.
+        setMessages((m) => [...rows.slice(-PAGE), ...m.filter((x) => !rows.some((r) => r.id === x.id))]);
+      }, fail);
     return () => {
       stale = true;
     };
-  }, [refresh, say]);
+  }, [refresh]);
 
-  useEffect(() => {
-    log.current?.scrollTo({ top: log.current.scrollHeight });
-  }, [lines]);
+  useLayoutEffect(() => {
+    const el = log.current;
+    if (el) el.scrollTop = keep.current === null ? el.scrollHeight : el.scrollHeight - keep.current;
+    keep.current = null;
+  }, [messages]);
+
+  const ask = (key: string) => mine("ask", { key });
 
   const comment = () =>
-    act(async () => say(mine("photon.askReport"), ...report(await refresh())));
+    act(async () => say(ask("photon.askReport"), ...report(await refresh())));
 
   const tactic = () => {
-    const i = pickIndex("tactic", TACTICS.en.length);
+    const { id } = TACTICS.en[pickIndex("tactic", TACTICS.en.length)];
     setTab("tactics");
-    say(mine("photon.askTactic"), (l) => {
-      const { title, why, steps } = TACTICS[l][i];
-      return { action: translate(l, "photon.tacticAction"), text: translate(l, "photon.tacticText", { title, why, step: steps[0] }) };
-    });
+    void say(ask("photon.askTactic"), { me: false, kind: "tactic", payload: { id } });
   };
 
   const story = () => {
-    const i = pickIndex("story", ANECDOTES.en.length);
+    const { id } = ANECDOTES.en[pickIndex("story", ANECDOTES.en.length)];
     setTab("stories");
-    say(
-      mine("photon.askStory"),
-      (l) => {
-        const a = ANECDOTES[l][i];
-        return { action: translate(l, "photon.storyAction"), text: `${a.title} (${a.who}): ${a.fact}` };
-      },
-      (l) => {
-        const { penguin, lesson } = ANECDOTES[l][i];
-        return { action: translate(l, "photon.storyAside"), text: translate(l, "photon.storyLesson", { penguin, lesson }) };
-      },
-    );
+    void say(ask("photon.askStory"), { me: false, kind: "story", payload: { id } }, { me: false, kind: "lesson", payload: { id } });
   };
 
   const chooseMood = (moodId: MoodId) =>
@@ -108,13 +140,7 @@ export default function PhotonView() {
       const i = pickIndex(moodId, MOODS.en[m].replies.length);
       const row = await ipc.logPhotonMood(moodId, `${moodId}-${i}`);
       setCurrent({ moodId, reply: i, done: false, logId: row.id });
-      say(
-        (l) => ({ me: true, text: MOODS[l][m].label }),
-        (l) => {
-          const { action, text, micro } = MOODS[l][m].replies[i];
-          return { action, text: translate(l, "photon.moodText", { text, micro }) };
-        },
-      );
+      await say(mine("askMood", { mood: moodId }), { me: false, kind: "mood", payload: { mood: moodId, reply: `${moodId}-${i}` } });
       await refresh();
     });
 
@@ -124,18 +150,19 @@ export default function PhotonView() {
       await ipc.markPhotonMicroActionDone(current.logId);
       setCurrent({ ...current, done: true });
       const { score } = (await refresh()).momentum;
-      say(mine("photon.doneMsg"), (l) => ({ action: translate(l, "photon.doneAction"), text: translate(l, "photon.doneText", { score }) }));
+      await say(ask("photon.doneMsg"), { me: false, kind: "done", payload: { score } });
     });
 
   const stuck = () => {
     setTab("mood");
-    say(mine("photon.askStuck"), (l) => ({
-      action: translate(l, "photon.stuckAction"),
-      text: translate(l, "photon.stuckText", { moods: MOODS[l].map((m) => m.label).join(", ") }),
-    }));
+    void say(ask("photon.askStuck"), { me: false, kind: "stuck", payload: {} });
   };
 
   const c = context;
+  const lines = messages.flatMap((m) => {
+    const line = render(m, lang);
+    return line ? [{ ...line, id: m.id, day: toKey(new Date(m.created_at)) }] : [];
+  });
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-4 min-[1150px]:h-full min-[1150px]:min-h-[34rem]">
       <h1 className="sr-only">{t("photon.room")}</h1>
@@ -149,9 +176,9 @@ export default function PhotonView() {
           {c ? t("photon.stats", { done: c.tasks.completed, total: c.tasks.total, minutes: c.focus.today_minutes, due: c.cards.due }) : t("photon.measuring")}
         </span>
       </div>
-      {error && (
+      {(error || saveError) && (
         <p role="alert" className="rounded border border-red-400 bg-red-100 p-2 text-sm text-red-900">
-          {translateMessage(error)}
+          {error ? translateMessage(error) : t("photon.saveFailed", { error: translateMessage(saveError) })}
         </p>
       )}
 
@@ -173,13 +200,23 @@ export default function PhotonView() {
 
         <AeroWindow title={t("photon.chat")} icon={<MessageCircle size={15} aria-hidden />} className="h-[30rem] min-[1150px]:h-auto" bodyClassName="flex flex-col gap-2 p-2">
           <ul ref={log} aria-live="polite" className="aero-inset min-h-0 flex-1 overflow-y-auto p-2 text-sm">
-            {lines.map((turn) => turn(lang)).map((line, i) => (
-              <li key={i} className={`border-b border-(--line)/30 px-2 py-2 ${line.me ? "bg-(--stripe) text-(--accent)" : ""}`}>
-                <span aria-hidden className={line.me ? "text-sky-500" : "text-pink-500"}>● </span>
-                <span className="sr-only">{line.me ? t("photon.you") : "Dr. Photon: "}</span>
-                {line.action && <em className="text-purple-700 dark:text-purple-300">*{line.action}* </em>}
-                {line.text}
+            {hasEarlier && (
+              <li className="pb-2 text-center">
+                <AeroButton variant="white" className="px-3! py-1! text-xs!" onClick={() => void earlier()}>
+                  {t("photon.earlier")}
+                </AeroButton>
               </li>
+            )}
+            {lines.map((line, i) => (
+              <Fragment key={line.id}>
+                {line.day !== lines[i - 1]?.day && <li className="py-1 text-center text-xs text-(--ink-soft)">{formatDay(line.day)}</li>}
+                <li className={`border-b border-(--line)/30 px-2 py-2 ${line.me ? "bg-(--stripe) text-(--accent)" : ""}`}>
+                  <span aria-hidden className={line.me ? "text-sky-500" : "text-pink-500"}>● </span>
+                  <span className="sr-only">{line.me ? t("photon.you") : "Dr. Photon: "}</span>
+                  {line.action && <em className="text-purple-700 dark:text-purple-300">*{line.action}* </em>}
+                  {line.text}
+                </li>
+              </Fragment>
             ))}
           </ul>
           <div className="grid grid-cols-2 gap-2">
