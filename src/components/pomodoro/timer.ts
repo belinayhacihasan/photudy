@@ -9,7 +9,10 @@ export interface Settings {
   work: number;
   short: number;
   long: number;
+  /** Odak her çalışma oturumuyla kendiliğinden açılsın mı (false: kullanıcı oturumda elle açar). */
   focus: boolean;
+  /** Ayar biçimi sürümü. */
+  v: number;
   dnd: boolean;
   proxy: boolean;
   systemProxy: boolean;
@@ -20,7 +23,7 @@ export interface Settings {
 export const MODES: Mode[] = ["work", "short", "long"];
 
 const KEY = "pomodoro_settings";
-const DEFAULTS: Settings = { work: 25, short: 5, long: 15, focus: false, dnd: true, proxy: true, systemProxy: true, guard: true, policy: "warn" };
+const DEFAULTS: Settings = { work: 25, short: 5, long: 15, focus: true, v: 2, dnd: true, proxy: true, systemProxy: true, guard: true, policy: "pause" };
 
 interface State {
   settings: Settings;
@@ -35,6 +38,8 @@ interface State {
   total: number;
   focusUsed: boolean;
   focus: FocusStatus | null;
+  /** Biten odakta engellenen siteler (özet için). */
+  blocked: FocusStatus["blocked_sites"];
   done: number;
   /** Sözlük anahtarı; dil değişince mesaj da çevrilir. */
   message: Key | "";
@@ -53,6 +58,7 @@ let state: State = {
   total: DEFAULTS.work * 60,
   focusUsed: false,
   focus: null,
+  blocked: [],
   done: 0,
   message: "",
   error: "",
@@ -88,12 +94,18 @@ const fail = (e: unknown) => set({ error: String(e) });
 
 let loaded = false;
 export function load() {
-  void refreshFocus();
+  // Oturum yokken odak açık kalmışsa (ör. sayfa yenilendi) kapat.
+  void refreshFocus().then(async () => {
+    if (state.focus?.active && !state.startedAt) await stopFocus();
+  });
   if (loaded) return;
   loaded = true;
   ipc.getSettings().then((all) => {
     try {
-      const settings: Settings = { ...DEFAULTS, ...JSON.parse(all[KEY] ?? "{}") };
+      const saved = JSON.parse(all[KEY] ?? "{}");
+      // v0.1.0 kaydındaki `focus`/`policy` eski varsayılanlardır; yeni varsayılanlar geçerli olsun.
+      if (!saved.v) delete saved.focus, delete saved.policy;
+      const settings: Settings = { ...DEFAULTS, ...saved };
       set({ settings, ...(state.startedAt ? {} : idle(state.mode, settings)) });
     } catch {
       /* bozuk ayar: varsayılan kalır */
@@ -120,8 +132,12 @@ export async function refreshFocus() {
   }
 }
 
+let starting = false;
+/** Yalnız başlamış bir çalışma oturumunda açar. */
 export async function startFocus() {
-  const s = state.settings;
+  const { startedAt, mode, settings: s } = state;
+  if (startedAt === null || mode !== "work" || starting) return;
+  starting = true;
   try {
     const focus = await ipc.startFocusMode({
       enableDnd: s.dnd,
@@ -130,15 +146,21 @@ export async function startFocus() {
       enableAppGuard: s.guard,
       appPolicy: s.policy,
     });
-    set({ focus, error: "", focusUsed: state.startedAt !== null || state.focusUsed });
+    // Açılırken oturum bitti/sıfırlandıysa odak açık kalmasın.
+    if (state.startedAt !== startedAt) await stopFocus();
+    else set({ focus, error: "", focusUsed: true, blocked: [] });
   } catch (e) {
     fail(e);
+  } finally {
+    starting = false;
   }
 }
 
 export async function stopFocus() {
   try {
-    set({ focus: await ipc.stopFocusMode(), error: "" });
+    const focus = await ipc.stopFocusMode();
+    // Zaten kapalıyken dönen boş liste önceki özeti silmesin.
+    set({ focus, error: "", ...(focus.blocked_sites.length ? { blocked: focus.blocked_sites } : {}) });
   } catch (e) {
     fail(e);
     await ipc.getFocusStatus().then((focus) => set({ focus }), fail);
@@ -154,9 +176,8 @@ export async function start() {
   // Duraklatılıp sürdürülen oturum odak modunu yeniden açmaz (kullanıcı acil kaldırmış olabilir).
   const fresh = !state.startedAt;
   if (fresh) {
-    set({ startedAt: new Date().toISOString(), message: "" });
-    if (state.mode === "work" && state.settings.focus) await startFocus();
-    if (state.focus?.active && state.mode === "work") set({ focusUsed: true });
+    set({ startedAt: new Date().toISOString(), message: "", blocked: [] });
+    if (state.settings.focus) await startFocus();
   }
   busy = false;
   if (!state.startedAt) return; // odak açılırken "Sıfırla" basıldı
@@ -179,9 +200,9 @@ function tick() {
 
 export function reset() {
   clearInterval(ticker);
-  const usedFocus = state.focusUsed;
+  const close = state.focus?.active || (state.startedAt !== null && state.mode === "work");
   set({ ...idle(state.mode), message: "" });
-  if (usedFocus) void stopFocus();
+  if (close) void stopFocus();
 }
 
 /** Süre doldu (`completed`) veya "Erken Bitir". Mola oturumları kaydedilmez. */
@@ -194,7 +215,7 @@ export async function finish(completed: boolean) {
   const next: Mode = mode !== "work" ? "work" : completed && count % 4 === 0 ? "long" : "short";
   set({ ...idle(next), done: count, message: mode !== "work" ? "pomo.breakOver" : "pomo.goodJob" });
   if (mode !== "work") return;
-  if (focusUsed) await stopFocus();
+  await stopFocus(); // elle açılmış olsa da kesin kapanır
   if (minutes < 1) return set({ message: "pomo.tooShort" });
   try {
     await ipc.recordPomodoroSession({

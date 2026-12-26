@@ -216,6 +216,7 @@ export interface FocusStatus {
   proxy_address: string | null;
   system_proxy_applied: boolean;
   blocked_count: number;
+  blocked_sites: { host: string; count: number }[];
   app_guard: boolean;
   app_policy: AppPolicy;
   violations: { pid: number; name: string; paused: boolean }[];
@@ -323,10 +324,12 @@ interface Store {
   links: SchoolLink[];
   photos: SchoolPhoto[];
   nextId: number;
+  /** Hazır engel listesi bir kez eklendi mi (silinen geri gelmesin). */
+  seeded: boolean;
 }
 
 const STORE_KEY = "photudy_mock";
-const emptyStore = (): Store => ({ settings: {}, events: [], calendar: [], tasks: [], books: [], notebooks: [], pages: [], decks: [], cards: [], reviews: [], pomodoro: [], rules: [], moods: [], profile: { university_name: "", department: "", student_name: "" }, links: [], photos: [], nextId: 1 });
+const emptyStore = (): Store => ({ settings: {}, events: [], calendar: [], tasks: [], books: [], notebooks: [], pages: [], decks: [], cards: [], reviews: [], pomodoro: [], rules: [], moods: [], profile: { university_name: "", department: "", student_name: "" }, links: [], photos: [], nextId: 1, seeded: false });
 let memory = emptyStore();
 
 function read(): Store {
@@ -336,7 +339,18 @@ function read(): Store {
   } catch {
     /* localStorage kapalıysa bellekte kal */
   }
+  if (!memory.seeded) seedRules(memory);
   return memory;
+}
+
+/** Rust hazır engel listesi kopyası. */
+function seedRules(s: Store) {
+  s.seeded = true;
+  const add = (rule_type: RuleType, value: string) => {
+    if (!s.rules.some((r) => r.rule_type === rule_type && r.value === value)) s.rules.push({ id: s.nextId++, rule_type, value, mode: "block", enabled: true });
+  };
+  for (const v of ["youtube.com", "instagram.com", "tiktok.com", "x.com", "twitter.com", "facebook.com", "reddit.com", "netflix.com", "twitch.tv", "discord.com", "web.whatsapp.com"]) add("site", v);
+  for (const v of ["discord", "steam"]) add("app", v);
 }
 
 function write<T>(change: (s: Store) => T): T {
@@ -551,6 +565,7 @@ const idleFocus: FocusStatus = {
   proxy_address: null,
   system_proxy_applied: false,
   blocked_count: 0,
+  blocked_sites: [],
   app_guard: false,
   app_policy: "warn",
   violations: [],
@@ -882,8 +897,12 @@ export const ipc = {
   startFocusMode: (o: FocusOptions) =>
     call<FocusStatus>("start_focus_mode", { ...o }, () => {
       const rules = read().rules.filter((r) => r.enabled);
+      // Tarayıcıda engelleme olmaz; `mock_blocked` ayarı yalnız arayüz testinde sayaç verir.
+      const blocked_sites: FocusStatus["blocked_sites"] = JSON.parse(read().settings.mock_blocked ?? "[]");
       return (mockFocus = {
         ...idleFocus,
+        blocked_sites,
+        blocked_count: blocked_sites.reduce((n, b) => n + b.count, 0),
         active: true,
         dnd_active: o.enableDnd,
         dnd_engine: o.enableDnd ? "simülasyon" : null,
@@ -894,7 +913,12 @@ export const ipc = {
         protection_mode: rules.some((r) => r.mode === "allow") ? "allowlist" : rules.length ? "blocklist" : "none",
       });
     }),
-  stopFocusMode: () => call<FocusStatus>("stop_focus_mode", {}, () => (mockFocus = idleFocus)),
+  stopFocusMode: () =>
+    call<FocusStatus>("stop_focus_mode", {}, () => {
+      const { blocked_count, blocked_sites } = mockFocus;
+      mockFocus = idleFocus;
+      return { ...idleFocus, blocked_count, blocked_sites };
+    }),
   listRunningUserApps: () => call<RunningApp[]>("list_running_user_apps", {}, () => []),
   recoverFocusFailsafe: () =>
     call<void>("recover_focus_failsafe", {}, () => {

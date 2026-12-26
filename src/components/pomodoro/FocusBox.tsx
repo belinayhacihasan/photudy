@@ -10,8 +10,10 @@ const OPTIONS = ["dnd", "proxy", "systemProxy", "guard"] as const;
 
 export default function FocusBox() {
   const { t } = useI18n();
-  const { settings, focus, error } = useTimer();
+  const { settings, focus, error, blocked, startedAt, mode } = useTimer();
   const active = focus?.active ?? false;
+  const working = startedAt !== null && mode === "work";
+  const sites = (list: typeof blocked) => list.map((s) => `${s.host} ×${s.count}`).join(", ");
 
   useEffect(() => {
     if (!active) return;
@@ -37,7 +39,16 @@ export default function FocusBox() {
           {t("focus.simulated")}
         </p>
       )}
-      <div className="font-bold">{toggle("focus", t("focus.withSession"))}</div>
+      <fieldset className="flex flex-col gap-1 font-bold">
+        <legend className="mb-1">{t("focus.startLegend")}</legend>
+        {[true, false].map((auto) => (
+          <label key={String(auto)} className="flex flex-wrap items-center gap-2">
+            <input type="radio" name="focusStart" checked={settings.focus === auto} onChange={() => saveSettings({ focus: auto })} />
+            {t(auto ? "focus.auto" : "focus.manual")}
+            {auto && <AeroChip>{t("focus.recommended")}</AeroChip>}
+          </label>
+        ))}
+      </fieldset>
       <div className="grid gap-1 sm:grid-cols-2">{OPTIONS.map((key) => toggle(key, t(`focus.${key}`), active || (key === "systemProxy" && !settings.proxy)))}</div>
 
       {active && focus && (
@@ -48,6 +59,7 @@ export default function FocusBox() {
             {focus.proxy_address && !focus.system_proxy_applied && t("focus.notApplied")}
           </li>
           <li>{t("focus.guardLine", { state: focus.app_guard ? t("focus.activeWith", { detail: t(focus.app_policy === "pause" ? "focus.pauseShort" : "focus.warnShort") }) : t("focus.off") })}</li>
+          {focus.blocked_sites.length > 0 && <li>{t("focus.summary", { list: sites(focus.blocked_sites) })}</li>}
           {focus.protection_mode === "none" && <li className="text-amber-600">{t("focus.noRules")}</li>}
           {focus.violations.map((v) => (
             <li key={v.pid} className="text-red-600">
@@ -61,6 +73,12 @@ export default function FocusBox() {
           ))}
         </ul>
       )}
+      {!active && blocked.length > 0 && (
+        <p role="status" className="font-bold">
+          {t("focus.summary", { list: sites(blocked) })}
+        </p>
+      )}
+      {!active && !working && <p className="text-(--ink-soft)">{t("focus.sessionOnly")}</p>}
       {error && (
         <p role="alert" className="font-bold text-red-600">
           {translateMessage(error)}
@@ -74,7 +92,7 @@ export default function FocusBox() {
           </AeroButton>
         ) : (
           <>
-            <AeroButton onClick={() => void startFocus()}>{t("focus.startNow")}</AeroButton>
+            {working && <AeroButton onClick={() => void startFocus()}>{t("focus.startNow")}</AeroButton>}
             {error && (
               <AeroButton variant="white" onClick={() => void stopFocus()}>
                 {t("focus.restore")}

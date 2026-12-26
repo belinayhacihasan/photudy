@@ -57,6 +57,7 @@ const ROWS: Row[] = [
   ["Geçersiz kural modu", "Invalid rule mode", "Ungültiger Regelmodus"],
   ["Geçerli bir alan adı girin*", "Enter a valid domain (e.g. wikipedia.org; use punycode for non-ASCII names)", "Gib eine gültige Domain ein (z. B. wikipedia.org; Umlaut-Domains als Punycode)"],
   ["Uygulama adı boş olamaz", "App name cannot be empty", "Der App-Name darf nicht leer sein"],
+  ["Çökme bekçisi başlatılamadı: *", "Could not start crash guard: $1", "Absturzwächter konnte nicht gestartet werden: $1"],
   ["Fail-safe dosyası yazılamadı: *", "Could not write fail-safe file: $1", "Fail-safe-Datei konnte nicht geschrieben werden: $1"],
   ["Fail-safe dosyası okunamadı, sistem proxy ayarlarını kontrol edin: *", "Could not read fail-safe file, check your system proxy settings: $1", "Fail-safe-Datei nicht lesbar, prüfe die Systemproxy-Einstellungen: $1"],
   ["Fail-safe dosyası yok", "Fail-safe file missing", "Fail-safe-Datei fehlt"],

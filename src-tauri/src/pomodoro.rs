@@ -46,6 +46,23 @@ pub struct FocusRule {
     pub enabled: bool,
 }
 
+/// Hazır engel listesi (`seed_presets`).
+const PRESETS: [(&str, &str); 13] = [
+    ("site", "youtube.com"),
+    ("site", "instagram.com"),
+    ("site", "tiktok.com"),
+    ("site", "x.com"),
+    ("site", "twitter.com"),
+    ("site", "facebook.com"),
+    ("site", "reddit.com"),
+    ("site", "netflix.com"),
+    ("site", "twitch.tv"),
+    ("site", "discord.com"),
+    ("site", "web.whatsapp.com"),
+    ("app", "discord"),
+    ("app", "steam"),
+];
+
 const SESSION_COLUMNS: &str =
     "id, started_at, ended_at, duration_min, break_min, completed, focus_mode_used, label";
 const RULE_COLUMNS: &str = "id, rule_type, value, mode, enabled";
@@ -237,6 +254,26 @@ pub fn delete_rule(conn: &Connection, id: i64) -> Result<(), String> {
     Ok(())
 }
 
+/// Hazır engel listesini veritabanı başına bir kez ekler: kullanıcının aynı hedefli kuralı
+/// ezilmez, silinen kural geri gelmez. v0.1.0 yedeği geri yüklenince de çağrılır.
+pub fn seed_presets(conn: &Connection) -> Result<(), String> {
+    let tx = conn.unchecked_transaction().map_err(err)?;
+    let first = tx
+        .execute("INSERT OR IGNORE INTO app_settings (key, value) VALUES ('focus_presets_seeded', '1')", [])
+        .map_err(err)?
+        == 1;
+    if first {
+        for (rule_type, value) in PRESETS {
+            tx.execute(
+                "INSERT OR IGNORE INTO focus_rules (rule_type, value, mode) VALUES (?1, ?2, 'block')",
+                [rule_type, value],
+            )
+            .map_err(err)?;
+        }
+    }
+    tx.commit().map_err(err)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -294,5 +331,28 @@ mod tests {
         assert_eq!(list_rules(&conn).unwrap().len(), 2);
         delete_rule(&conn, r.id).unwrap();
         assert_eq!(list_rules(&conn).unwrap()[0].value, "okular");
+    }
+
+    #[test]
+    fn presets_are_seeded_once_without_touching_user_rules() {
+        let (_tmp, conn) = temp_db();
+        let own = create_rule(&conn, "site", "youtube.com", "allow").unwrap();
+        toggle_rule(&conn, own.id, false).unwrap();
+        seed_presets(&conn).unwrap();
+        let rules = list_rules(&conn).unwrap();
+        assert_eq!(rules.len(), PRESETS.len());
+        for r in &rules {
+            // Değerler normalize edilmiş biçimde: kullanıcı elle eklerse çiftlenmez.
+            let normal = if r.rule_type == "site" { normalize_domain(&r.value) } else { normalize_app(&r.value) };
+            assert_eq!(normal.unwrap(), r.value);
+            let expected = if r.id == own.id { ("allow", false) } else { ("block", true) };
+            assert_eq!((r.mode.as_str(), r.enabled), expected, "{}", r.value);
+        }
+        // Silinen geri gelmez (sonraki açılış).
+        for r in rules {
+            delete_rule(&conn, r.id).unwrap();
+        }
+        seed_presets(&conn).unwrap();
+        assert!(list_rules(&conn).unwrap().is_empty());
     }
 }

@@ -2,13 +2,14 @@
 //!
 //! Sisteme dokunan her şey `System` arkasında: testler gerçek KDE ayarına, DND'ye veya
 //! süreçlere erişemez. Kalıcı her değişiklik yapılmadan ÖNCE `focus_failsafe.json`'a yazılır;
-//! `stop`, `Drop` ve açılış kurtarması aynı `restore` yolunu kullanır.
+//! `stop`, `Drop`, açılış kurtarması ve çökme bekçisi aynı `restore` yolunu kullanır.
 
 use std::collections::{HashMap, HashSet};
 use std::io::{self, Read, Write};
 use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
@@ -22,6 +23,11 @@ use crate::pomodoro::FocusRule;
 
 const PROXY_PORT: u16 = 18420;
 const SCAN_EVERY: Duration = Duration::from_secs(2);
+/// `photudy --focus-guard <fail-safe dosyası>`: çökme bekçisi kipi.
+pub const GUARD_ARG: &str = "--focus-guard";
+/// Durumda gösterilen / bellekte tutulan en çok engellenen site.
+const SITES_SHOWN: usize = 20;
+const SITES_KEPT: usize = 256;
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     // Zehirli kilit geri almayı engellememeli.
@@ -283,13 +289,16 @@ fn user_apps(procs: &[Proc], me: i32, uid: u32) -> Vec<RunningApp> {
 
 // ---------------------------------------------------------------- sistem adaptörü
 
-pub type DndGuard = Box<dyn Send>;
+/// Düşünce etkisini geri alan nesne.
+pub type Guard = Box<dyn Send>;
 
 pub trait System: Send + Sync {
     /// Komut çalıştırır; başarılıysa kırpılmış stdout.
     fn run(&self, program: &str, args: &[&str]) -> Result<String, String>;
     /// freedesktop `Inhibit`; dönen nesne düşünce engel kalkar.
-    fn inhibit(&self) -> Result<DndGuard, String>;
+    fn inhibit(&self) -> Result<Guard, String>;
+    /// Çökme bekçisini başlatır; dönen nesne düşünce bekçi kapanır.
+    fn watch(&self, failsafe: &Path) -> Result<Guard, String>;
     fn desktop(&self) -> String;
     fn processes(&self) -> Vec<Proc>;
     fn process(&self, pid: i32) -> Option<Proc>;
@@ -297,6 +306,16 @@ pub trait System: Send + Sync {
 }
 
 pub struct RealSystem;
+
+/// Biz ölünce stdin borusu kapanır, bekçi uyanır. Normal bitişte iz bırakmadan öldürülür.
+struct Watcher(Child);
+
+impl Drop for Watcher {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
 
 /// Bağlantı açık kaldıkça engel sürer; süreç çökerse KDE soket kapanınca kendisi kaldırır.
 struct Inhibitor {
@@ -324,7 +343,7 @@ impl System for RealSystem {
         Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
     }
 
-    fn inhibit(&self) -> Result<DndGuard, String> {
+    fn inhibit(&self) -> Result<Guard, String> {
         let open = || -> zbus::Result<Inhibitor> {
             let conn = zbus::blocking::Connection::session()?;
             let hints: HashMap<&str, zbus::zvariant::Value> = HashMap::new();
@@ -340,7 +359,24 @@ impl System for RealSystem {
                 .deserialize()?;
             Ok(Inhibitor { conn, cookie })
         };
-        open().map(|g| Box::new(g) as DndGuard).map_err(|e| e.to_string())
+        open().map(|g| Box::new(g) as Guard).map_err(|e| e.to_string())
+    }
+
+    fn watch(&self, failsafe: &Path) -> Result<Guard, String> {
+        let mut cmd = Command::new(std::env::current_exe().map_err(|e| e.to_string())?);
+        cmd.arg(GUARD_ARG).arg(failsafe).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null());
+        // Ayrı oturum + yok sayılan sinyaller: Ctrl+C, terminal veya systemd birimi kapanışı
+        // bekçiyi Photudy ile birlikte öldürmesin.
+        unsafe {
+            cmd.pre_exec(|| {
+                libc::setsid();
+                for signal in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP] {
+                    libc::signal(signal, libc::SIG_IGN);
+                }
+                Ok(())
+            });
+        }
+        cmd.spawn().map(|child| Box::new(Watcher(child)) as Guard).map_err(|e| e.to_string())
     }
 
     fn desktop(&self) -> String {
@@ -370,12 +406,18 @@ struct Paused {
     start: u64,
 }
 
+/// Ayar anahtarı -> değer (`None`: anahtar yoktu).
+type Saved = Vec<(String, Option<String>)>;
+
 #[derive(Debug, Serialize, Deserialize, Default)]
 struct Failsafe {
     owner_pid: i32,
     owner_start: u64,
-    /// `kioslaverc` anahtarı -> önceki değer (`None`: anahtar yoktu).
-    kde_proxy: Option<Vec<(String, Option<String>)>>,
+    /// `kioslaverc` anahtarlarının önceki değerleri.
+    kde_proxy: Option<Saved>,
+    /// GSettings `"şema anahtar"` -> ham GVariant metni. v0.1.0 dosyasında yok.
+    #[serde(default)]
+    gs_proxy: Option<Saved>,
     /// Kalıcı DND yedeği: (motor, önceki değer). D-Bus inhibit için gerekmez.
     dnd: Option<(String, String)>,
     paused: Vec<Paused>,
@@ -402,6 +444,14 @@ impl Failsafe {
     }
 }
 
+/// Fail-safe klasörünün kilidi: bekçi ile yeni açılan Photudy aynı dosyayı aynı anda işlemesin.
+/// Kilitlenemezse kilitsiz devam (geri almayı engellememeli).
+fn lock_dir(failsafe: &Path) -> Option<fs::File> {
+    let dir = fs::File::open(failsafe.parent()?).ok()?;
+    dir.lock().ok()?;
+    Some(dir)
+}
+
 const KDE_KEYS: [&str; 4] = ["ProxyType", "httpProxy", "httpsProxy", "NoProxyFor"];
 const ABSENT: &str = "__photudy_absent__";
 
@@ -409,7 +459,7 @@ fn kde_args<'a>(key: &'a str) -> [&'a str; 6] {
     ["--file", "kioslaverc", "--group", "Proxy Settings", "--key", key]
 }
 
-fn kde_read(sys: &dyn System) -> Result<Vec<(String, Option<String>)>, String> {
+fn kde_read(sys: &dyn System) -> Result<Saved, String> {
     KDE_KEYS
         .iter()
         .map(|key| {
@@ -421,7 +471,7 @@ fn kde_read(sys: &dyn System) -> Result<Vec<(String, Option<String>)>, String> {
         .collect()
 }
 
-fn kde_write(sys: &dyn System, values: &[(String, Option<String>)]) -> Result<(), String> {
+fn kde_write(sys: &dyn System, values: &Saved) -> Result<(), String> {
     for (key, value) in values {
         let mut args = kde_args(key).to_vec();
         match value {
@@ -436,6 +486,85 @@ fn kde_write(sys: &dyn System, values: &[(String, Option<String>)]) -> Result<()
         &["--user", "emit", "/KIO/Scheduler", "org.kde.KIO.Scheduler", "reparseSlaveConfiguration", "s", ""],
     );
     Ok(())
+}
+
+fn kde_target(port: u16) -> Saved {
+    let url = format!("http://127.0.0.1:{port}");
+    let values = ["1", url.as_str(), url.as_str(), "localhost,127.0.0.1"];
+    KDE_KEYS.iter().zip(values).map(|(k, v)| (k.to_string(), Some(v.to_string()))).collect()
+}
+
+const GS_PROXY: &str = "org.gnome.system.proxy";
+
+/// Yazma sırası: `mode` en son (proxy adresi hazır olmadan açılmasın).
+fn gs_target(port: u16) -> Saved {
+    [
+        (".http host", "'127.0.0.1'".to_string()),
+        (".http port", port.to_string()),
+        (".https host", "'127.0.0.1'".to_string()),
+        (".https port", port.to_string()),
+        (" ignore-hosts", "['localhost', '127.0.0.0/8', '::1']".to_string()),
+        (" mode", "'manual'".to_string()),
+    ]
+    .map(|(key, value)| (format!("{GS_PROXY}{key}"), Some(value)))
+    .into()
+}
+
+/// Firefox (KDE'de de) sistem proxy'sini buradan okur. Geri alma sırasıyla döner: `mode` ilk.
+fn gs_read(sys: &dyn System) -> Result<Saved, String> {
+    let all = sys.run("gsettings", &["list-recursively", GS_PROXY])?;
+    let find = |key: &str| all.lines().find_map(|l| l.strip_prefix(key)?.strip_prefix(' ')).map(str::to_string);
+    gs_target(0)
+        .into_iter()
+        .rev()
+        .map(|(key, _)| match find(&key) {
+            Some(value) => Ok((key, Some(value))),
+            None => Err(format!("gsettings: {key} yok")),
+        })
+        .collect()
+}
+
+fn gs_write(sys: &dyn System, values: &Saved) -> Result<(), String> {
+    for (key, value) in values {
+        let (schema, name) = key.split_once(' ').ok_or("gsettings: geçersiz anahtar")?;
+        match value {
+            Some(v) => sys.run("gsettings", &["set", schema, name, v])?,
+            None => sys.run("gsettings", &["reset", schema, name])?,
+        };
+    }
+    Ok(())
+}
+
+/// Sistem proxy'sinin yazıldığı yerler; biri yoksa/hatalıysa diğeri çalışmaya devam eder.
+struct ProxyStore {
+    read: fn(&dyn System) -> Result<Saved, String>,
+    write: fn(&dyn System, &Saved) -> Result<(), String>,
+    target: fn(u16) -> Saved,
+    saved: fn(&mut Failsafe) -> &mut Option<Saved>,
+}
+
+const PROXY_STORES: [ProxyStore; 2] = [
+    ProxyStore { read: kde_read, write: kde_write, target: kde_target, saved: |f| &mut f.kde_proxy },
+    ProxyStore { read: gs_read, write: gs_write, target: gs_target, saved: |f| &mut f.gs_proxy },
+];
+
+impl ProxyStore {
+    /// Eski değer önce dosyaya, sonra yeni değer; yarım kalırsa hemen geri alınır.
+    fn apply(&self, sys: &dyn System, path: &Path, state: &mut Failsafe, port: u16) -> Result<(), String> {
+        let previous = (self.read)(sys)?;
+        *(self.saved)(state) = Some(previous.clone());
+        if let Err(e) = state.save(path) {
+            *(self.saved)(state) = None;
+            return Err(e);
+        }
+        (self.write)(sys, &(self.target)(port)).inspect_err(|_| {
+            // Geri alınamazsa kayıt dosyada kalır; `restore` yeniden dener.
+            if (self.write)(sys, &previous).is_ok() {
+                *(self.saved)(state) = None;
+                let _ = state.save(path);
+            }
+        })
+    }
 }
 
 const GNOME_SCHEMA: &str = "org.gnome.desktop.notifications";
@@ -472,10 +601,12 @@ fn restore(sys: &dyn System, path: &Path, mut state: Failsafe) -> Result<(), Str
             sys.signal(p.pid, libc::SIGCONT);
         }
     }
-    if let Some(values) = state.kde_proxy.take() {
-        if let Err(e) = kde_write(sys, &values) {
-            errors.push(e);
-            state.kde_proxy = Some(values);
+    for store in &PROXY_STORES {
+        if let Some(values) = (store.saved)(&mut state).take() {
+            if let Err(e) = (store.write)(sys, &values) {
+                errors.push(e);
+                *(store.saved)(&mut state) = Some(values);
+            }
         }
     }
     if let Some((engine, previous)) = state.dnd.take() {
@@ -494,12 +625,25 @@ fn restore(sys: &dyn System, path: &Path, mut state: Failsafe) -> Result<(), Str
     Err(format!("Bazı ayarlar geri alınamadı: {}", errors.join("; ")))
 }
 
-/// Başka bir canlı Photudy'nin odak oturumuna dokunma.
+/// Başka bir canlı Photudy'nin odak oturumuna dokunma (zombi ölü sayılır).
 fn owned_by_other(sys: &dyn System, state: &Failsafe) -> bool {
     state.owner_pid != process::id() as i32
-        && sys
-            .process(state.owner_pid)
-            .is_some_and(|p| p.start == state.owner_start && p.comm.starts_with("photudy"))
+        && sys.process(state.owner_pid).is_some_and(|p| {
+            p.start == state.owner_start && p.comm.starts_with("photudy") && !matches!(p.state, 'Z' | 'X')
+        })
+}
+
+/// Bekçi süreci: stdin kapanana (Photudy ölene) dek bekler, sonra kalan ayarları geri alır.
+pub fn guard(failsafe: PathBuf) {
+    let _ = io::copy(&mut io::stdin(), &mut io::sink());
+    let focus = FocusManager::new(Arc::new(RealSystem), failsafe);
+    // Ölen süreç `/proc`'tan biraz geç düşer. Sahip hâlâ canlıysa (ikinci Photudy) dokunmadan çık.
+    for _ in 0..100 {
+        if focus.recover().is_ok() {
+            break;
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
 }
 
 // ---------------------------------------------------------------- proxy
@@ -513,9 +657,28 @@ fn dns() -> Resolver {
 struct ProxyShared {
     rules: Arc<RwLock<Rules>>,
     blocked: AtomicU64,
+    sites: Mutex<HashMap<String, u64>>,
     stop: AtomicBool,
     resolve: Resolver,
     port: u16,
+}
+
+impl ProxyShared {
+    fn count_blocked(&self, host: &str) {
+        self.blocked.fetch_add(1, Ordering::SeqCst);
+        let host = host.trim_end_matches('.');
+        if host.len() > 253 {
+            return; // geçerli alan adı değil: listede yer kaplamasın
+        }
+        let mut sites = lock(&self.sites);
+        if sites.len() >= SITES_KEPT && !sites.contains_key(host) {
+            // Yer aç: en az engelleneni unut.
+            if let Some(least) = sites.iter().min_by_key(|(_, n)| **n).map(|(h, _)| h.clone()) {
+                sites.remove(&least);
+            }
+        }
+        *sites.entry(host.to_string()).or_insert(0) += 1;
+    }
 }
 
 pub struct FocusProxy {
@@ -530,6 +693,7 @@ impl FocusProxy {
         let shared = Arc::new(ProxyShared {
             rules,
             blocked: AtomicU64::new(0),
+            sites: Mutex::default(),
             stop: AtomicBool::new(false),
             resolve,
             port: listener.local_addr()?.port(),
@@ -561,6 +725,15 @@ impl FocusProxy {
 
     fn blocked(&self) -> u64 {
         self.shared.blocked.load(Ordering::SeqCst)
+    }
+
+    /// Çok engellenen önce.
+    fn blocked_sites(&self) -> Vec<BlockedSite> {
+        let mut sites: Vec<_> =
+            lock(&self.shared.sites).iter().map(|(host, count)| BlockedSite { host: host.clone(), count: *count }).collect();
+        sites.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.host.cmp(&b.host)));
+        sites.truncate(SITES_SHOWN);
+        sites
     }
 }
 
@@ -656,7 +829,7 @@ fn serve(mut client: TcpStream, shared: &ProxyShared) -> io::Result<()> {
     };
     let allowed = shared.rules.read().unwrap_or_else(PoisonError::into_inner).site_allowed(&host);
     if !allowed {
-        shared.blocked.fetch_add(1, Ordering::SeqCst);
+        shared.count_blocked(&host);
         return respond(&mut client, "403 Forbidden", &block_page(&host));
     }
     if port == shared.port && is_loopback(&host) {
@@ -698,6 +871,7 @@ fn serve(mut client: TcpStream, shared: &ProxyShared) -> io::Result<()> {
 #[serde(rename_all = "lowercase")]
 pub enum AppPolicy {
     Warn,
+    /// Yalnızca engel listesindekiler dondurulur; izin listesi ihlali uyarıda kalır.
     Pause,
 }
 
@@ -717,6 +891,12 @@ pub struct Violation {
     pub paused: bool,
 }
 
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct BlockedSite {
+    pub host: String,
+    pub count: u64,
+}
+
 #[derive(Debug, Serialize)]
 pub struct FocusStatus {
     pub active: bool,
@@ -725,6 +905,8 @@ pub struct FocusStatus {
     pub proxy_address: Option<String>,
     pub system_proxy_applied: bool,
     pub blocked_count: u64,
+    /// En çok engellenen 20 site. `stop` dönüşünde biten oturumunki dolu gelir.
+    pub blocked_sites: Vec<BlockedSite>,
     pub app_guard: bool,
     pub app_policy: AppPolicy,
     pub violations: Vec<Violation>,
@@ -734,7 +916,9 @@ pub struct FocusStatus {
 }
 
 struct Session {
-    dnd: Option<DndGuard>,
+    /// Çökme bekçisi.
+    watcher: Option<Guard>,
+    dnd: Option<Guard>,
     dnd_engine: Option<String>,
     proxy: Option<FocusProxy>,
     system_proxy: bool,
@@ -758,7 +942,7 @@ pub struct FocusManager {
     resolve: Resolver,
 }
 
-/// Bir tarama turu: ihlalleri listele, `Pause` ise durdur, artık ihlal olmayanı sürdür.
+/// Bir tarama turu: ihlalleri listele, `Pause` ise engellileri durdur, artık engelli olmayanı sürdür.
 fn scan(ctx: &Ctx, rules: &Rules, policy: AppPolicy, found: &Mutex<Vec<Violation>>) -> Result<(), String> {
     let procs = ctx.sys.processes();
     let me = process::id() as i32;
@@ -767,16 +951,16 @@ fn scan(ctx: &Ctx, rules: &Rules, policy: AppPolicy, found: &Mutex<Vec<Violation
     let before = state.paused.clone();
     let mut to_stop = Vec::new();
     if policy == AppPolicy::Pause {
-        let bad_pids: HashSet<i32> = bad.iter().map(|p| p.pid).collect();
+        let blocked: Vec<&Proc> = bad.iter().copied().filter(|p| p.matches(&rules.app_block)).collect();
         state.paused.retain(|p| {
             let alive = procs.iter().any(|x| x.pid == p.pid && x.start == p.start);
-            if alive && !bad_pids.contains(&p.pid) {
+            if alive && !blocked.iter().any(|b| b.pid == p.pid) {
                 ctx.sys.signal(p.pid, libc::SIGCONT);
                 return false;
             }
             alive
         });
-        for p in &bad {
+        for p in blocked {
             let entry = Paused { pid: p.pid, start: p.start };
             // Zaten durdurulmuş (kullanıcının Ctrl+Z'si) süreci sahiplenme.
             if !state.paused.contains(&entry) && !matches!(p.state, 'T' | 't' | 'Z') {
@@ -791,13 +975,13 @@ fn scan(ctx: &Ctx, rules: &Rules, policy: AppPolicy, found: &Mutex<Vec<Violation
     for pid in to_stop {
         ctx.sys.signal(pid, libc::SIGSTOP);
     }
-    let mut list = Vec::new();
-    let mut seen = HashSet::new();
+    let mut list: Vec<Violation> = Vec::new();
     for p in bad {
         let name = p.display_name();
-        if seen.insert(name.to_lowercase()) {
-            let paused = state.paused.iter().any(|x| x.pid == p.pid);
-            list.push(Violation { pid: p.pid, name, paused });
+        let paused = state.paused.iter().any(|x| x.pid == p.pid);
+        match list.iter_mut().find(|v| v.name.to_lowercase() == name.to_lowercase()) {
+            Some(v) => v.paused |= paused,
+            None => list.push(Violation { pid: p.pid, name, paused }),
         }
     }
     *lock(found) = list;
@@ -823,7 +1007,6 @@ impl FocusManager {
     pub fn start(&self, options: FocusOptions) -> Result<FocusStatus, String> {
         let mut slot = lock(&self.session);
         self.end(&mut slot)?;
-        self.recover_locked()?;
         let sys = self.ctx.sys.as_ref();
         let me = process::id() as i32;
         let mut state = Failsafe {
@@ -831,8 +1014,13 @@ impl FocusManager {
             owner_start: sys.process(me).map_or(0, |p| p.start),
             ..Failsafe::default()
         };
-        state.save(&self.ctx.failsafe)?;
+        {
+            let _file = lock_dir(&self.ctx.failsafe);
+            self.recover_file()?;
+            state.save(&self.ctx.failsafe)?;
+        }
         let mut s = Session {
+            watcher: None,
             dnd: None,
             dnd_engine: None,
             proxy: None,
@@ -842,6 +1030,11 @@ impl FocusManager {
             policy: options.app_policy,
             warnings: Vec::new(),
         };
+        // Bekçi her değişiklikten önce ayakta olsun.
+        match sys.watch(&self.ctx.failsafe) {
+            Ok(watcher) => s.watcher = Some(watcher),
+            Err(e) => s.warnings.push(format!("Çökme bekçisi başlatılamadı: {e}")),
+        }
 
         if options.enable_dnd {
             match sys.inhibit() {
@@ -867,27 +1060,13 @@ impl FocusManager {
             match FocusProxy::start(self.rules.clone(), self.preferred_port, self.resolve.clone()) {
                 Ok(proxy) => {
                     if options.apply_system_proxy {
-                        let url = format!("http://127.0.0.1:{}", proxy.port());
-                        let applied = kde_read(sys).and_then(|previous| {
-                            state.kde_proxy = Some(previous);
-                            state.save(&self.ctx.failsafe)?;
-                            let values = ["1", url.as_str(), url.as_str(), "localhost,127.0.0.1"];
-                            let values: Vec<_> =
-                                KDE_KEYS.iter().zip(values).map(|(k, v)| (k.to_string(), Some(v.to_string()))).collect();
-                            kde_write(sys, &values)
-                        });
-                        match applied {
-                            Ok(()) => s.system_proxy = true,
-                            Err(e) => {
-                                // Yarım yazılmış olabilir: hemen geri al.
-                                if let Some(previous) = state.kde_proxy.take() {
-                                    if kde_write(sys, &previous).is_err() {
-                                        state.kde_proxy = Some(previous);
-                                    }
-                                    state.save(&self.ctx.failsafe)?;
-                                }
-                                s.warnings.push(format!("Sistem proxy ayarlanamadı: {e}"));
-                            }
+                        let errors: Vec<String> = PROXY_STORES
+                            .iter()
+                            .filter_map(|store| store.apply(sys, &self.ctx.failsafe, &mut state, proxy.port()).err())
+                            .collect();
+                        s.system_proxy = errors.len() < PROXY_STORES.len();
+                        if !s.system_proxy {
+                            s.warnings.push(format!("Sistem proxy ayarlanamadı: {}", errors.join("; ")));
                         }
                     }
                     s.proxy = Some(proxy);
@@ -927,11 +1106,16 @@ impl FocusManager {
         }
         s.dnd.take();
         let restored = self.recover_locked();
-        drop(s); // proxy, sistem ayarı geri döndükten sonra kapanır
+        drop(s); // proxy ve bekçi, sistem ayarı geri döndükten sonra kapanır
         restored
     }
 
     fn recover_locked(&self) -> Result<(), String> {
+        let _file = lock_dir(&self.ctx.failsafe);
+        self.recover_file()
+    }
+
+    fn recover_file(&self) -> Result<(), String> {
         let path = &self.ctx.failsafe;
         match Failsafe::load(path) {
             Ok(None) => Ok(()),
@@ -946,14 +1130,16 @@ impl FocusManager {
         }
     }
 
+    /// Dönen durum `active=false`; engel sayıları biten oturumundur.
     pub fn stop(&self) -> Result<FocusStatus, String> {
         let mut slot = lock(&self.session);
+        let FocusStatus { blocked_count, blocked_sites, .. } = self.status_of(&slot);
         if slot.is_some() {
             self.end(&mut slot)?;
         } else {
             self.recover_locked()?; // acil kaldırma: oturum yoksa da artık bırakma
         }
-        Ok(self.status_of(&slot))
+        Ok(FocusStatus { blocked_count, blocked_sites, ..self.status_of(&slot) })
     }
 
     /// Açılış kurtarması; aktif oturuma dokunmaz.
@@ -979,6 +1165,7 @@ impl FocusManager {
             proxy_address: proxy.map(|p| format!("127.0.0.1:{}", p.port())),
             system_proxy_applied: s.is_some_and(|s| s.system_proxy),
             blocked_count: proxy.map_or(0, FocusProxy::blocked),
+            blocked_sites: proxy.map_or_else(Vec::new, FocusProxy::blocked_sites),
             app_guard: s.is_some_and(|s| s.monitor.is_some()),
             app_policy: s.map_or(AppPolicy::Warn, |s| s.policy),
             violations: s.map_or_else(Vec::new, |s| lock(&s.found).clone()),
@@ -1005,10 +1192,17 @@ impl Drop for FocusManager {
 mod tests {
     use super::*;
 
-    /// Bellek içi sistem: gerçek KDE/DND/süreçlere hiç dokunmaz.
+    /// Bellek içi sistem: gerçek KDE/GSettings/DND/süreçlere hiç dokunmaz.
     #[derive(Default)]
     struct Mock {
         kde: Mutex<HashMap<String, String>>,
+        /// GSettings: `"şema anahtar"` -> ham GVariant metni.
+        gs: Mutex<HashMap<String, String>>,
+        /// Çalışan yazma komutları, sırayla.
+        writes: Mutex<Vec<String>>,
+        /// Bu metni içeren komutlar hata verir.
+        broken: Mutex<Vec<&'static str>>,
+        watching: Arc<AtomicBool>,
         dunst: Mutex<String>,
         procs: Mutex<Vec<Proc>>,
         signals: Mutex<Vec<(i32, i32)>>,
@@ -1025,7 +1219,21 @@ mod tests {
 
     impl System for Mock {
         fn run(&self, program: &str, args: &[&str]) -> Result<String, String> {
+            let command = format!("{program} {}", args.join(" "));
+            if lock(&self.broken).iter().any(|b| command.contains(b)) {
+                return Err(format!("{program}: bozuk"));
+            }
+            if program == "kwriteconfig6" || args[0] == "set" {
+                lock(&self.writes).push(command);
+            }
             match program {
+                "gsettings" if args[0] == "list-recursively" => {
+                    Ok(lock(&self.gs).iter().map(|(k, v)| format!("{k} {v}\n")).collect())
+                }
+                "gsettings" => {
+                    lock(&self.gs).insert(format!("{} {}", args[1], args[2]), args[3].into());
+                    Ok(String::new())
+                }
                 "kreadconfig6" => Ok(lock(&self.kde).get(args[5]).cloned().unwrap_or_else(|| args[7].into())),
                 "kwriteconfig6" => {
                     if args[6] == "--delete" {
@@ -1044,12 +1252,16 @@ mod tests {
                 _ => Err("yok".into()),
             }
         }
-        fn inhibit(&self) -> Result<DndGuard, String> {
+        fn inhibit(&self) -> Result<Guard, String> {
             if self.no_dbus {
                 return Err("D-Bus yok".into());
             }
             self.inhibited.store(true, Ordering::SeqCst);
             Ok(Box::new(Release(self.inhibited.clone())))
+        }
+        fn watch(&self, _: &Path) -> Result<Guard, String> {
+            self.watching.store(true, Ordering::SeqCst);
+            Ok(Box::new(Release(self.watching.clone())))
         }
         fn desktop(&self) -> String {
             "KDE".into()
@@ -1105,6 +1317,16 @@ mod tests {
         *lock(&m.dunst) = "false".into();
         lock(&m.kde).insert("ProxyType".into(), "0".into());
         lock(&m.kde).insert("httpProxy".into(), "http://eski:3128".into());
+        for (key, value) in [
+            (".http host", "'eski'"),
+            (".http port", "3128"),
+            (".https host", "''"),
+            (".https port", "0"),
+            (" ignore-hosts", "@as []"),
+            (" mode", "'none'"),
+        ] {
+            lock(&m.gs).insert(format!("{GS_PROXY}{key}"), value.into());
+        }
         Arc::new(m)
     }
 
@@ -1210,35 +1432,35 @@ mod tests {
     fn start_stop_restores_everything() {
         let tmp = tempfile::tempdir().unwrap();
         let mock = mock(false);
-        let original = lock(&mock.kde).clone();
+        let original = (lock(&mock.kde).clone(), lock(&mock.gs).clone());
         let m = manager(&mock, tmp.path());
         m.set_rules(&[rule("app", "discord", "block")]);
         let status = m.start(all(AppPolicy::Pause)).unwrap();
         assert!(status.active && status.dnd_active && status.system_proxy_applied && status.app_guard);
         assert_eq!(status.violations.len(), 1);
         assert!(status.violations[0].paused);
-        assert!(mock.inhibited.load(Ordering::SeqCst));
+        assert!(mock.inhibited.load(Ordering::SeqCst) && mock.watching.load(Ordering::SeqCst));
         assert_eq!(*lock(&mock.signals), [(70, libc::SIGSTOP)]);
         assert_eq!(lock(&mock.kde)["httpProxy"], format!("http://{}", status.proxy_address.unwrap()));
 
         // İkinci başlatma yedeği kendi değerleriyle ezmemeli.
         m.start(all(AppPolicy::Pause)).unwrap();
         assert!(!m.stop().unwrap().active);
-        assert_eq!(*lock(&mock.kde), original);
-        assert!(!mock.inhibited.load(Ordering::SeqCst));
+        assert_eq!((lock(&mock.kde).clone(), lock(&mock.gs).clone()), original);
+        assert!(!mock.inhibited.load(Ordering::SeqCst) && !mock.watching.load(Ordering::SeqCst));
         assert_eq!(lock(&mock.signals).last(), Some(&(70, libc::SIGCONT)));
         assert!(!tmp.path().join("focus_failsafe.json").exists());
 
         m.start(all(AppPolicy::Warn)).unwrap();
         drop(m); // Drop da geri alır
-        assert_eq!(*lock(&mock.kde), original);
+        assert_eq!((lock(&mock.kde).clone(), lock(&mock.gs).clone()), original);
     }
 
     #[test]
     fn crash_recovery_from_failsafe_file() {
         let tmp = tempfile::tempdir().unwrap();
         let mock = mock(true); // D-Bus yok: dunstctl yedeği kalıcıdır
-        let original = lock(&mock.kde).clone();
+        let original = (lock(&mock.kde).clone(), lock(&mock.gs).clone());
         let m = manager(&mock, tmp.path());
         m.set_rules(&[rule("app", "discord", "block")]);
         assert_eq!(m.start(all(AppPolicy::Pause)).unwrap().dnd_engine.as_deref(), Some("dunstctl"));
@@ -1249,7 +1471,7 @@ mod tests {
         let state = Failsafe::load(&path).unwrap().unwrap();
         assert_eq!(state.paused, [Paused { pid: 70, start: 70 }]);
         manager(&mock, tmp.path()).recover().unwrap();
-        assert_eq!(*lock(&mock.kde), original);
+        assert_eq!((lock(&mock.kde).clone(), lock(&mock.gs).clone()), original);
         assert_eq!(*lock(&mock.dunst), "false");
         assert_eq!(lock(&mock.signals).last(), Some(&(70, libc::SIGCONT)));
         assert!(!path.exists());
@@ -1265,5 +1487,184 @@ mod tests {
 
         fs::write(&path, b"{bozuk").unwrap();
         assert!(manager(&mock, tmp.path()).recover().is_err() && !path.exists());
+    }
+
+    fn only_proxy() -> FocusOptions {
+        FocusOptions { enable_dnd: false, enable_app_guard: false, ..all(AppPolicy::Warn) }
+    }
+
+    /// GSettings'e yazılanlar: `"http host 'x'"` biçiminde, sırayla.
+    fn gs_writes(mock: &Mock) -> Vec<String> {
+        let prefix = format!("gsettings set {GS_PROXY}");
+        let short = |w: &String| w.strip_prefix(&prefix).map(|w| w.trim_start_matches(['.', ' ']).to_string());
+        std::mem::take(&mut *lock(&mock.writes)).iter().filter_map(short).collect()
+    }
+
+    #[test]
+    fn gsettings_mode_is_written_last_and_restored_first() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mock = mock(false);
+        let m = manager(&mock, tmp.path());
+        let status = m.start(only_proxy()).unwrap();
+        let port = status.proxy_address.unwrap().rsplit_once(':').unwrap().1.to_string();
+        assert_eq!(
+            gs_writes(&mock),
+            [
+                "http host '127.0.0.1'".to_string(),
+                format!("http port {port}"),
+                "https host '127.0.0.1'".to_string(),
+                format!("https port {port}"),
+                "ignore-hosts ['localhost', '127.0.0.0/8', '::1']".to_string(),
+                "mode 'manual'".to_string(),
+            ]
+        );
+        m.stop().unwrap();
+        assert_eq!(
+            gs_writes(&mock),
+            ["mode 'none'", "ignore-hosts @as []", "https port 0", "https host ''", "http port 3128", "http host 'eski'"]
+        );
+    }
+
+    #[test]
+    fn one_proxy_store_is_enough_and_both_missing_warns() {
+        let tmp = tempfile::tempdir().unwrap();
+        for (broken, applied) in [
+            (vec!["gsettings"], true),
+            (vec!["config6"], true),
+            (vec!["mode 'manual'"], true), // yarım GSettings yazımı
+            (vec!["gsettings", "config6"], false),
+        ] {
+            let mock = mock(false);
+            let original = (lock(&mock.kde).clone(), lock(&mock.gs).clone());
+            *lock(&mock.broken) = broken.clone();
+            let m = manager(&mock, tmp.path());
+            let status = m.start(only_proxy()).unwrap();
+            assert_eq!(status.system_proxy_applied, applied, "{broken:?}");
+            assert_eq!(status.warnings.len(), usize::from(!applied), "{:?}", status.warnings);
+            let kde = lock(&mock.kde)["ProxyType"] == "1";
+            let gs = lock(&mock.gs)[&format!("{GS_PROXY} mode")] == "'manual'";
+            assert_eq!((kde, gs), (applied && broken != ["config6"], broken == ["config6"]), "{broken:?}");
+            if !gs {
+                assert_eq!(*lock(&mock.gs), original.1, "yarım yazılan geri alınmalı");
+            }
+            m.stop().unwrap();
+            assert_eq!((lock(&mock.kde).clone(), lock(&mock.gs).clone()), original);
+        }
+    }
+
+    #[test]
+    fn failed_rollback_stays_in_failsafe_until_it_works() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mock = mock(false);
+        let original = lock(&mock.gs).clone();
+        let m = manager(&mock, tmp.path());
+        let path = tmp.path().join("focus_failsafe.json");
+        // `https port` hep hatalı: ne uygulanır ne geri alınır; http satırları yeni değerde kalır.
+        *lock(&mock.broken) = vec!["https port"];
+        assert!(m.start(only_proxy()).unwrap().system_proxy_applied); // KDE çalışıyor
+        assert_ne!(*lock(&mock.gs), original);
+        let saved = Failsafe::load(&path).unwrap().unwrap().gs_proxy.unwrap();
+        assert_eq!(saved[0], (format!("{GS_PROXY} mode"), Some("'none'".into())));
+        assert!(m.stop().is_err() && path.exists());
+        lock(&mock.broken).clear();
+        m.recover().unwrap();
+        assert_eq!(*lock(&mock.gs), original);
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn v010_failsafe_file_is_still_restored() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mock = mock(true);
+        let gs = lock(&mock.gs).clone();
+        let path = tmp.path().join("focus_failsafe.json");
+        fs::write(
+            &path,
+            r#"{"owner_pid":999999,"owner_start":5,"kde_proxy":[["ProxyType","0"],["httpProxy","http://okul:8080"],["httpsProxy",null],["NoProxyFor",null]],"dnd":["dunstctl","false"],"paused":[{"pid":70,"start":70}]}"#,
+        )
+        .unwrap();
+        *lock(&mock.dunst) = "true".into();
+        lock(&mock.kde).insert("httpsProxy".into(), "http://127.0.0.1:18420".into());
+        manager(&mock, tmp.path()).recover().unwrap();
+        assert_eq!(lock(&mock.kde)["httpProxy"], "http://okul:8080");
+        assert!(!lock(&mock.kde).contains_key("httpsProxy"));
+        assert_eq!((lock(&mock.dunst).as_str(), &*lock(&mock.gs)), ("false", &gs));
+        assert_eq!(*lock(&mock.signals), [(70, libc::SIGCONT)]);
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn zombie_owner_counts_as_dead() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mock = mock(false);
+        let path = tmp.path().join("focus_failsafe.json");
+        Failsafe { owner_pid: 90, owner_start: 90, ..Failsafe::default() }.save(&path).unwrap();
+        lock(&mock.procs).push(Proc { state: 'Z', ..proc_(90, 1, "photudy", None) });
+        manager(&mock, tmp.path()).recover().unwrap();
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn only_block_list_apps_are_paused() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mock = mock(false);
+        lock(&mock.procs).push(proc_(74, 1, "vlc", Some("vlc")));
+        let m = manager(&mock, tmp.path());
+        let found = |s: FocusStatus| -> Vec<(i32, bool)> { s.violations.iter().map(|v| (v.pid, v.paused)).collect() };
+        let options = || FocusOptions { enable_site_proxy: false, ..all(AppPolicy::Pause) };
+
+        // discord engelli, vlc yalnızca izin listesinde değil, okular izinli.
+        m.set_rules(&[rule("app", "discord", "block"), rule("app", "okular", "allow")]);
+        assert_eq!(found(m.start(options()).unwrap()), [(70, true), (74, false)]);
+        assert_eq!(*lock(&mock.signals), [(70, libc::SIGSTOP)]);
+
+        // Engel kuralı kalkınca hâlâ izin dışı olsa da devam eder.
+        m.set_rules(&[rule("app", "okular", "allow")]);
+        let session = lock(&m.session);
+        let shown = session.as_ref().unwrap().found.clone();
+        drop(session);
+        scan(&m.ctx, &m.rules.read().unwrap().clone(), AppPolicy::Pause, &shown).unwrap();
+        assert_eq!(found(m.status()), [(70, false), (74, false)]);
+        assert_eq!(*lock(&mock.signals), [(70, libc::SIGSTOP), (70, libc::SIGCONT)]);
+
+        // `Warn`: engelli de yalnızca listelenir.
+        m.set_rules(&[rule("app", "discord", "block")]);
+        let warned = m.start(FocusOptions { app_policy: AppPolicy::Warn, ..options() }).unwrap();
+        assert_eq!(found(warned), [(70, false)]);
+        assert_eq!(lock(&mock.signals).len(), 2);
+    }
+
+    #[test]
+    fn blocked_sites_are_ranked_bounded_and_returned_by_stop() {
+        let tmp = tempfile::tempdir().unwrap();
+        let m = manager(&mock(false), tmp.path());
+        m.set_rules(&[rule("site", "youtube.com", "block"), rule("site", "x.com", "block")]);
+        let addr = m.start(only_proxy()).unwrap().proxy_address.unwrap();
+        for host in ["x.com:443", "www.youtube.com:443", "www.youtube.com.:443"] {
+            assert!(get(&addr, &format!("CONNECT {host} HTTP/1.1\r\n\r\n")).starts_with("HTTP/1.1 403"));
+        }
+        let site = |host: &str, count| BlockedSite { host: host.into(), count };
+        let expected = [site("www.youtube.com", 2), site("x.com", 1)];
+        assert_eq!(m.status().blocked_sites, expected);
+        let done = m.stop().unwrap();
+        assert!(!done.active && done.proxy_address.is_none());
+        assert_eq!((done.blocked_count, done.blocked_sites.as_slice()), (3, &expected[..]));
+        let idle = m.status();
+        assert!(idle.blocked_count == 0 && idle.blocked_sites.is_empty());
+        assert!(m.stop().unwrap().blocked_sites.is_empty());
+
+        m.start(only_proxy()).unwrap();
+        let session = lock(&m.session);
+        let shared = &session.as_ref().unwrap().proxy.as_ref().unwrap().shared;
+        for i in 0..1000 {
+            shared.count_blocked("www.youtube.com");
+            shared.count_blocked(&format!("{i}.x.com"));
+        }
+        shared.count_blocked(&"a".repeat(300));
+        assert_eq!(lock(&shared.sites).len(), SITES_KEPT);
+        drop(session);
+        let status = m.status();
+        assert_eq!((status.blocked_count, status.blocked_sites.len()), (2001, SITES_SHOWN));
+        assert_eq!(status.blocked_sites[0], site("www.youtube.com", 1000));
     }
 }

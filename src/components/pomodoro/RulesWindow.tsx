@@ -119,7 +119,7 @@ export default function RulesWindow() {
           {translateMessage(error)}
         </p>
       )}
-      <ul className="flex flex-col gap-1">
+      <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto">
         {shown.map((r) => (
           <li key={r.id} className="aero-inset flex items-center gap-2 px-2 py-1 text-sm">
             <input type="checkbox" aria-label={t("rules.enabledAria", { name: r.value })} checked={r.enabled} onChange={(e) => void run(() => ipc.toggleFocusRule(r.id, e.target.checked))} />

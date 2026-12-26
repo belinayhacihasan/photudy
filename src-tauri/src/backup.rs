@@ -12,6 +12,7 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 use crate::db::{self, err};
 use crate::paths::AppPaths;
+use crate::pomodoro;
 
 const MEDIA: [&str; 3] = ["pdfs", "school-photos", "tts-models"];
 const DB_NAME: &str = "photudy.db";
@@ -229,6 +230,8 @@ fn check_db(path: &Path) -> Result<(), String> {
     }
     let mut conn = Connection::open(path).map_err(invalid)?;
     db::migrate(&mut conn).map_err(invalid)?;
+    // v0.1.0 yedeği: hazır engel listesi açılıştaki gibi eklenir (yeni yedekte işaret zaten var).
+    pomodoro::seed_presets(&conn)?;
     // Tablolar eksikse burada düşer.
     counts(&conn).map(drop)
 }
@@ -342,6 +345,8 @@ mod tests {
         )
         .unwrap();
         db::set_setting(&conn, "theme", "dark").unwrap();
+        pomodoro::seed_presets(&conn).unwrap();
+        conn.execute("DELETE FROM focus_rules WHERE value <> 'steam'", []).unwrap();
         fs::write(src.pdfs.join("fizik.pdf"), b"%PDF-1.7 icerik").unwrap();
         fs::write(src.school_photos.join("kampus.png"), b"\x89PNG foto").unwrap();
         fs::write(src.tts_models.join("tr_TR-x.onnx"), b"model").unwrap();
@@ -360,6 +365,8 @@ mod tests {
         assert_eq!(db::get_settings(&other).unwrap(), db::get_settings(&conn).unwrap());
         let title: String = other.query_row("SELECT title FROM books WHERE id = 7", [], |r| r.get(0)).unwrap();
         assert_eq!(title, "Fizik");
+        let rules: Vec<_> = pomodoro::list_rules(&other).unwrap().into_iter().map(|r| r.value).collect();
+        assert_eq!(rules, ["steam"]); // silinen hazır kurallar geri gelmez
         assert_eq!(fs::read(dst.pdfs.join("fizik.pdf")).unwrap(), b"%PDF-1.7 icerik");
         assert_eq!(fs::read(dst.school_photos.join("kampus.png")).unwrap(), b"\x89PNG foto");
         assert_eq!(fs::read(dst.tts_models.join("tr_TR-x.onnx")).unwrap(), b"model");
@@ -372,6 +379,20 @@ mod tests {
         // Geri yüklenen veri diske de yazılmış olmalı.
         drop(other);
         assert_eq!(db::get_settings(&db::open(&dst.db).unwrap()).unwrap()["theme"], "dark");
+    }
+
+    #[test]
+    fn old_backup_without_presets_gets_them_once() {
+        let (_a, src, conn) = app(); // v0.1.0: `focus_presets_seeded` yok
+        let bytes = export(&conn, &src);
+        let (_b, dst, mut other) = app();
+        import_backup(&mut other, &dst, &bytes).unwrap();
+        let count = |c: &Connection| pomodoro::list_rules(c).unwrap().len();
+        let seeded = count(&other);
+        assert!(seeded > 0);
+        other.execute("DELETE FROM focus_rules WHERE value = 'steam'", []).unwrap();
+        pomodoro::seed_presets(&other).unwrap(); // sonraki açılış
+        assert_eq!(count(&other), seeded - 1);
     }
 
     #[test]

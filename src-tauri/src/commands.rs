@@ -578,9 +578,15 @@ pub async fn export_backup(app: AppHandle, state: State<'_, AppState>) -> Result
 
 /// Arşiv baytları ham gövdede.
 #[tauri::command]
-pub async fn import_backup(state: State<'_, AppState>, request: Request<'_>) -> Result<BackupSummary, String> {
+pub async fn import_backup(
+    state: State<'_, AppState>,
+    focus: State<'_, FocusManager>,
+    request: Request<'_>,
+) -> Result<BackupSummary, String> {
     let InvokeBody::Raw(bytes) = request.body() else {
         return Err("Yedek verisi alınamadı".into());
     };
-    backup::import_backup(&mut *state.conn()?, &state.paths, bytes)
+    let summary = backup::import_backup(&mut *state.conn()?, &state.paths, bytes)?;
+    sync_rules(&state, &focus)?;
+    Ok(summary)
 }

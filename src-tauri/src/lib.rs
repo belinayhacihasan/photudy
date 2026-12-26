@@ -20,6 +20,12 @@ use std::time::Duration;
 
 use tauri::{Manager, RunEvent};
 
+/// Yalnız `tests/photudy_guard.rs` için.
+#[doc(hidden)]
+pub use focus::{AppPolicy, FocusManager, FocusOptions, RealSystem};
+#[doc(hidden)]
+pub use pomodoro::FocusRule;
+
 /// SIGTERM/SIGINT/SIGHUP (oturum kapatma, `kill`) da odak modunu geri alarak çıksın.
 static QUIT: AtomicBool = AtomicBool::new(false);
 
@@ -37,6 +43,14 @@ fn checkpoint(conn: &rusqlite::Connection) {
 }
 
 pub fn run() {
+    // Çökme bekçisi kipi: pencere/Tauri/veritabanı açılmaz.
+    let mut args = std::env::args_os().skip(1);
+    if args.next().is_some_and(|a| a == focus::GUARD_ARG) {
+        if let Some(failsafe) = args.next() {
+            focus::guard(failsafe.into());
+        }
+        return;
+    }
     tauri::Builder::default()
         .setup(|app| {
             let paths = paths::AppPaths::new(paths::default_base()?);
@@ -58,6 +72,9 @@ pub fn run() {
                 handle.exit(0);
             });
             let conn = db::open(&paths.db)?;
+            if let Err(e) = pomodoro::seed_presets(&conn) {
+                eprintln!("hazır engel listesi eklenemedi: {e}");
+            }
             app.manage(commands::AppState {
                 db: Mutex::new(conn),
                 paths,
