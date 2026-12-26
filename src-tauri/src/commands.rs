@@ -17,6 +17,7 @@ use crate::notebooks::{self, Notebook, NotebookPage};
 use crate::paths::AppPaths;
 use crate::photon::{self, MoodLog, NewMessage, PhotonContext, PhotonMessage};
 use crate::pomodoro::{self, FocusRule, PomodoroSession, PomodoroStats};
+use crate::remind;
 use crate::school::{self, SchoolLink, SchoolPhoto, SchoolProfile};
 use crate::tasks::{self, DailyTask};
 use crate::tts::{self, TtsResult, TtsStatus};
@@ -447,14 +448,34 @@ pub fn start_focus_mode(
     app_policy: String,
 ) -> Result<FocusStatus, String> {
     sync_rules(&state, &focus)?;
+    focus.set_texts(remind::texts(&*state.conn()?));
     // Bilinmeyen değer güvenli tarafa: yalnızca uyarı.
     let app_policy = if app_policy == "pause" { AppPolicy::Pause } else { AppPolicy::Warn };
     focus.start(FocusOptions { enable_dnd, enable_site_proxy, apply_system_proxy, enable_app_guard, app_policy })
 }
 
 #[tauri::command]
-pub fn stop_focus_mode(focus: State<'_, FocusManager>) -> Result<FocusStatus, String> {
-    focus.stop()
+pub fn stop_focus_mode(state: State<'_, AppState>, focus: State<'_, FocusManager>) -> Result<FocusStatus, String> {
+    let status = focus.stop()?;
+    // Odak sırasında bekletilen hatırlatma şimdi gitsin; D-Bus beklemesi arayüzü tutmasın.
+    let paths = state.paths.clone();
+    std::thread::spawn(move || remind::run(&paths));
+    Ok(status)
+}
+
+#[tauri::command]
+pub async fn get_reminder_status(app: AppHandle) -> Result<remind::ReminderStatus, String> {
+    blocking(move || Ok(remind::status(remind::enabled(&*app.state::<AppState>().conn()?)))).await
+}
+
+#[tauri::command]
+pub async fn set_reminders_enabled(app: AppHandle, enabled: bool) -> Result<remind::ReminderStatus, String> {
+    blocking(move || {
+        db::set_setting(&*app.state::<AppState>().conn()?, remind::ENABLED_KEY, if enabled { "1" } else { "0" }).map_err(err)?;
+        remind::sync(enabled);
+        Ok(remind::status(enabled))
+    })
+    .await
 }
 
 #[tauri::command]

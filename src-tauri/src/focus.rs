@@ -20,6 +20,7 @@ use std::{fs, process};
 use serde::{Deserialize, Serialize};
 
 use crate::pomodoro::FocusRule;
+use crate::remind::Texts;
 
 const PROXY_PORT: u16 = 18420;
 const SCAN_EVERY: Duration = Duration::from_secs(2);
@@ -633,6 +634,11 @@ fn owned_by_other(sys: &dyn System, state: &Failsafe) -> bool {
         })
 }
 
+/// Bu makinede canlı bir Photudy (çağıran süreç dışında) odak modunda mı?
+pub(crate) fn active_elsewhere(sys: &dyn System, failsafe: &Path) -> bool {
+    Failsafe::load(failsafe).ok().flatten().is_some_and(|s| owned_by_other(sys, &s))
+}
+
 /// Bekçi süreci: stdin kapanana (Photudy ölene) dek bekler, sonra kalan ayarları geri alır.
 pub fn guard(failsafe: PathBuf) {
     let _ = io::copy(&mut io::stdin(), &mut io::sink());
@@ -661,6 +667,7 @@ struct ProxyShared {
     stop: AtomicBool,
     resolve: Resolver,
     port: u16,
+    texts: Arc<RwLock<Texts>>,
 }
 
 impl ProxyShared {
@@ -688,7 +695,7 @@ pub struct FocusProxy {
 
 impl FocusProxy {
     /// `preferred` doluysa rastgele boş port.
-    fn start(rules: Arc<RwLock<Rules>>, preferred: u16, resolve: Resolver) -> io::Result<Self> {
+    fn start(rules: Arc<RwLock<Rules>>, preferred: u16, resolve: Resolver, texts: Arc<RwLock<Texts>>) -> io::Result<Self> {
         let listener = TcpListener::bind(("127.0.0.1", preferred)).or_else(|_| TcpListener::bind("127.0.0.1:0"))?;
         let shared = Arc::new(ProxyShared {
             rules,
@@ -697,6 +704,7 @@ impl FocusProxy {
             stop: AtomicBool::new(false),
             resolve,
             port: listener.local_addr()?.port(),
+            texts,
         });
         let s = shared.clone();
         let thread = thread::spawn(move || {
@@ -774,15 +782,24 @@ fn respond(client: &mut TcpStream, status: &str, body: &str) -> io::Result<()> {
     client.shutdown(Shutdown::Write)
 }
 
-fn block_page(host: &str) -> String {
-    let host = host.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+fn escape_attr(s: &str) -> String {
+    escape(s).replace('"', "&quot;")
+}
+
+pub(crate) fn escape(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+}
+
+fn block_page(host: &str, t: &Texts) -> String {
+    let body = escape(&t.block_body).replace("{host}", &format!("<b>{}</b>", escape(host)));
+    let (lang, dir) = (escape_attr(&t.lang), escape_attr(&t.dir));
+    let (title, hint) = (escape(&t.block_title), escape(&t.block_hint));
     format!(
-        "<!doctype html><html lang=\"tr\"><meta charset=\"utf-8\"><title>Photudy Odak Bloğu</title>\
+        "<!doctype html><html lang=\"{lang}\" dir=\"{dir}\"><meta charset=\"utf-8\"><title>{title}</title>\
          <body style=\"margin:0;min-height:100vh;display:grid;place-items:center;font-family:sans-serif;\
          background:linear-gradient(#2c7be5,#c4ebff)\"><main style=\"background:#f4faff;border-radius:14px;\
          padding:32px 40px;text-align:center;color:#0d2a4d;box-shadow:0 10px 30px rgba(0,25,60,.4)\">\
-         <h1>🐧 Photudy Odak Bloğu</h1><p><b>{host}</b> odak modunda izinli değil.</p>\
-         <p>Dersine dön; bu site mola saatini bekleyebilir.</p></main>"
+         <h1>🐧 {title}</h1><p>{body}</p><p>{hint}</p></main>"
     )
 }
 
@@ -830,7 +847,8 @@ fn serve(mut client: TcpStream, shared: &ProxyShared) -> io::Result<()> {
     let allowed = shared.rules.read().unwrap_or_else(PoisonError::into_inner).site_allowed(&host);
     if !allowed {
         shared.count_blocked(&host);
-        return respond(&mut client, "403 Forbidden", &block_page(&host));
+        let page = block_page(&host, &shared.texts.read().unwrap_or_else(PoisonError::into_inner));
+        return respond(&mut client, "403 Forbidden", &page);
     }
     if port == shared.port && is_loopback(&host) {
         return respond(&mut client, "508 Loop Detected", ""); // kendine bağlanma döngüsü
@@ -937,6 +955,8 @@ struct Ctx {
 pub struct FocusManager {
     ctx: Arc<Ctx>,
     rules: Arc<RwLock<Rules>>,
+    /// Engel sayfasının etkin dildeki metinleri.
+    texts: Arc<RwLock<Texts>>,
     session: Mutex<Option<Session>>,
     preferred_port: u16,
     resolve: Resolver,
@@ -994,6 +1014,7 @@ impl FocusManager {
         Self {
             ctx: Arc::new(Ctx { sys, failsafe, uid }),
             rules: Arc::default(),
+            texts: Arc::default(),
             session: Mutex::new(None),
             preferred_port: PROXY_PORT,
             resolve: dns(),
@@ -1002,6 +1023,10 @@ impl FocusManager {
 
     pub fn set_rules(&self, rules: &[FocusRule]) {
         *self.rules.write().unwrap_or_else(PoisonError::into_inner) = Rules::new(rules);
+    }
+
+    pub(crate) fn set_texts(&self, texts: Texts) {
+        *self.texts.write().unwrap_or_else(PoisonError::into_inner) = texts;
     }
 
     pub fn start(&self, options: FocusOptions) -> Result<FocusStatus, String> {
@@ -1057,7 +1082,7 @@ impl FocusManager {
         }
 
         if options.enable_site_proxy {
-            match FocusProxy::start(self.rules.clone(), self.preferred_port, self.resolve.clone()) {
+            match FocusProxy::start(self.rules.clone(), self.preferred_port, self.resolve.clone(), self.texts.clone()) {
                 Ok(proxy) => {
                     if options.apply_system_proxy {
                         let errors: Vec<String> = PROXY_STORES
@@ -1312,6 +1337,13 @@ mod tests {
         m
     }
 
+    #[test]
+    fn block_page_uses_texts_and_escapes() {
+        let t = Texts { dir: "rtl".into(), block_body: "<i> {host} yasak".into(), ..Texts::default() };
+        let page = block_page("a<b.com", &t);
+        assert!(page.contains("dir=\"rtl\"") && page.contains("&lt;i&gt; <b>a&lt;b.com</b> yasak"), "{page}");
+    }
+
     fn mock(no_dbus: bool) -> Arc<Mock> {
         let m = Mock { no_dbus, procs: Mutex::new(desktop_procs()), ..Mock::default() };
         *lock(&m.dunst) = "false".into();
@@ -1410,7 +1442,7 @@ mod tests {
             }
         });
         let rules = Arc::new(RwLock::new(Rules::new(&[rule("site", "ders.test", "allow")])));
-        let proxy = FocusProxy::start(rules, 0, Arc::new(move |_: &str, _| Ok(vec![target]))).unwrap();
+        let proxy = FocusProxy::start(rules, 0, Arc::new(move |_: &str, _| Ok(vec![target])), Arc::default()).unwrap();
         let addr = format!("127.0.0.1:{}", proxy.port());
 
         let ok = get(&addr, "GET http://not.ders.test/konu?a=1 HTTP/1.1\r\nHost: not.ders.test\r\n\r\n");
@@ -1421,7 +1453,7 @@ mod tests {
 
         for request in ["GET http://oyun.test/ HTTP/1.1\r\n\r\n", "CONNECT evilders.test:443 HTTP/1.1\r\n\r\n"] {
             let out = get(&addr, request);
-            assert!(out.starts_with("HTTP/1.1 403") && out.contains("Photudy Odak Bloğu"), "{out}");
+            assert!(out.starts_with("HTTP/1.1 403") && out.contains("Photudy Focus Block"), "{out}");
         }
         assert_eq!(proxy.blocked(), 2);
         drop(proxy);

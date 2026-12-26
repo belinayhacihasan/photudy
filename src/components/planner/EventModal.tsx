@@ -1,6 +1,6 @@
 import { useI18n } from "../../lib/i18n";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { CalendarEvent, EventInput, EventType } from "../../lib/ipc";
+import { ipc, type CalendarEvent, type EventInput, type EventType } from "../../lib/ipc";
 import AeroButton from "../aero/AeroButton";
 import AeroWindow from "../aero/AeroWindow";
 import DeleteButton from "./DeleteButton";
@@ -29,6 +29,12 @@ export default function EventModal({ event, day, error, onSave, onDelete, onClos
   const [end, setEnd] = useState(split(event?.end_at));
   const [color, setColor] = useState(event?.color ?? null);
   const [notes, setNotes] = useState(event?.notes ?? "");
+
+  const [reminding, setReminding] = useState(false);
+
+  useEffect(() => {
+    ipc.getReminderStatus().then((r) => setReminding(r.supported && r.enabled), console.error);
+  }, []);
 
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
@@ -98,6 +104,10 @@ export default function EventModal({ event, day, error, onSave, onDelete, onClos
             {t("eventModal.note")}
             <textarea className="aero-field" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </label>
+          <p className="text-xs text-(--ink-soft)">
+            {t("eventModal.todoInfo")}
+            {reminding && ` ${t("eventModal.remindInfo")}`}
+          </p>
           {error && (
             <p role="alert" className="text-xs font-bold text-red-600">
               {error}

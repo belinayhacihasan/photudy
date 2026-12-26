@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use rusqlite::{params, Connection, Result};
+use rusqlite::{params, Connection, Result, TransactionBehavior};
 use serde::Serialize;
 
 /// Sıralı migration'lar; indeks + 1 = sürüm. Yayınlanmış bir girdi değiştirilmez, yenisi eklenir.
@@ -179,6 +179,24 @@ CREATE TABLE photon_messages (
     payload_json TEXT NOT NULL DEFAULT '{}',
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
+"#, r#"
+ALTER TABLE daily_tasks ADD COLUMN event_id INTEGER REFERENCES calendar_events(id) ON DELETE SET NULL;
+CREATE INDEX idx_daily_tasks_event ON daily_tasks(event_id);
+-- Bugünkü ve gelecekteki etkinlik günlerine görev (etkinlik başına en çok 60 gün; `calendar.rs` ile aynı).
+WITH RECURSIVE days(id, title, priority, day, last, n) AS (
+    SELECT id, title, CASE type WHEN 'study_plan' THEN 2 ELSE 1 END,
+           substr(start_at,1,10), substr(COALESCE(end_at,start_at),1,10), 1
+    FROM calendar_events
+    WHERE substr(COALESCE(end_at,start_at),1,10) >= date('now','localtime')
+    UNION ALL
+    SELECT id, title, priority, date(day,'+1 day'), last, n + 1 FROM days WHERE day < last AND n < 60
+)
+INSERT INTO daily_tasks (task_date, title, priority, sort_order, event_id)
+SELECT day, title, priority,
+       (SELECT COALESCE(MAX(sort_order), -1) FROM daily_tasks t WHERE t.task_date = days.day)
+           + ROW_NUMBER() OVER (PARTITION BY day ORDER BY id),
+       id
+FROM days WHERE day >= date('now','localtime');
 "#];
 
 #[derive(Debug, Serialize)]
@@ -229,7 +247,11 @@ pub fn migrate(conn: &mut Connection) -> Result<()> {
         if version <= current {
             continue;
         }
-        let tx = conn.transaction()?;
+        // Yazma kilidiyle yeniden bak: `--remind` ile uygulama aynı anda yükseltebilir.
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if version <= schema_version(&tx)? {
+            continue;
+        }
         tx.execute_batch(sql)?;
         tx.execute(
             "INSERT INTO schema_migrations (version) VALUES (?1)",
@@ -388,11 +410,40 @@ pub(crate) mod tests {
         .unwrap();
         drop(old);
         let conn = open(&path).unwrap();
-        assert_eq!(health(&conn).unwrap().schema_version, 2);
+        assert_eq!(health(&conn).unwrap().schema_version, 3);
         let page: i64 = conn.query_row("SELECT last_page FROM books WHERE title = 'Fizik'", [], |r| r.get(0)).unwrap();
         assert_eq!(page, 42);
         assert_eq!(get_settings(&conn).unwrap()["theme"], "dark");
         conn.execute("INSERT INTO photon_messages (me, kind) VALUES (1, 'x')", []).unwrap();
+    }
+
+    /// Migration 3: bugün/gelecek günlere görev üretir, geçmişe üretmez, 60 günde keser.
+    #[test]
+    fn schema_3_backfills_event_tasks() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("photudy.db");
+        let old = Connection::open(&path).unwrap();
+        old.execute_batch(MIGRATIONS[0]).unwrap();
+        old.execute_batch(
+            "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT '');
+             INSERT INTO schema_migrations (version) VALUES (1);
+             INSERT INTO daily_tasks (task_date, title, sort_order) VALUES (date('now','localtime'), 'elle', 4);
+             INSERT INTO calendar_events (title, type, start_at, end_at) VALUES
+               ('geçmiş', 'exam', date('now','localtime','-1 day'), NULL),
+               ('bugün', 'exam', date('now','localtime') || 'T10:30', NULL),
+               ('süren', 'study_plan', date('now','localtime','-2 days'), date('now','localtime','+1 day')),
+               ('uzun', 'homework', date('now','localtime','+1 day'), date('now','localtime','+100 days'));",
+        )
+        .unwrap();
+        drop(old);
+        let conn = open(&path).unwrap();
+        let count = |sql: &str| conn.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
+        let of = |title: &str| count(&format!("SELECT COUNT(*) FROM daily_tasks WHERE title = '{title}'"));
+        assert_eq!((of("geçmiş"), of("bugün"), of("süren"), of("uzun")), (0, 1, 2, 60));
+        assert_eq!(count("SELECT COUNT(*) FROM daily_tasks WHERE task_date < date('now','localtime')"), 0);
+        assert_eq!(count("SELECT COUNT(*) FROM daily_tasks WHERE title <> 'elle' AND event_id IS NULL"), 0);
+        assert_eq!(count("SELECT sort_order FROM daily_tasks WHERE title = 'bugün'"), 5);
+        assert_eq!(count("SELECT priority FROM daily_tasks WHERE title = 'süren' LIMIT 1"), 2);
     }
 
     #[test]

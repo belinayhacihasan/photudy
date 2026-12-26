@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import AeroButton from "../components/aero/AeroButton";
 import AeroWindow from "../components/aero/AeroWindow";
 import { load, saveSettings, useTimer } from "../components/pomodoro/timer";
-import { AUTO_TTS_KEY, ipc, isDesktop, type AppPaths, type Health } from "../lib/ipc";
+import { AUTO_TTS_KEY, ipc, isDesktop, type AppPaths, type Health, type ReminderStatus } from "../lib/ipc";
 import type { Theme } from "../lib/theme";
 
 interface Props {
@@ -28,6 +28,7 @@ export default function SettingsView({ theme, onChooseTheme, bubble, onChooseBub
   const { settings, startedAt } = useTimer();
   const studying = startedAt !== null;
   const [autoTts, setAutoTts] = useState(false);
+  const [reminder, setReminder] = useState<ReminderStatus | null>(null);
   const [health, setHealth] = useState<Health | null>(null);
   const [paths, setPaths] = useState<AppPaths | null>(null);
   const [pending, setPending] = useState<{ name: string; source: string | File } | null>(null);
@@ -42,6 +43,7 @@ export default function SettingsView({ theme, onChooseTheme, bubble, onChooseBub
   useEffect(() => {
     load();
     ipc.getSettings().then((all) => setAutoTts(all[AUTO_TTS_KEY] === "1"), fail);
+    ipc.getReminderStatus().then(setReminder, fail);
     Promise.all([ipc.healthCheck(), ipc.getAppPaths()]).then(([h, p]) => {
       setHealth(h);
       setPaths(p);
@@ -160,6 +162,21 @@ export default function SettingsView({ theme, onChooseTheme, bubble, onChooseBub
             />
             {t("settings.autoTts")}
           </label>
+          <div>
+            <label className="flex items-center gap-2 text-sm font-bold">
+              <input
+                type="checkbox"
+                aria-describedby="reminder-help"
+                disabled={!reminder?.supported}
+                checked={!!reminder?.supported && reminder.enabled}
+                onChange={(e) => ipc.setRemindersEnabled(e.target.checked).then(setReminder, fail)}
+              />
+              {t("settings.reminders")}
+            </label>
+            <p id="reminder-help" className="text-xs text-(--ink-soft)">
+              {t(reminder && !reminder.supported ? "settings.remindersUnsupported" : "settings.remindersHelp")}
+            </p>
+          </div>
         </AeroWindow>
       </div>
 

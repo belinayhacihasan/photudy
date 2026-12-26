@@ -15,6 +15,8 @@ export const LOCALES = { en: "en-US", tr: "tr-TR", de: "de-DE" } as const;
 
 const DICTS: Record<UiLang, Dict> = { en, tr, de };
 const SETTING = "ui_lang";
+/** Rust'ın bildirim ve odak blok sayfasında kullandığı metinler. */
+const NATIVE = "native_texts";
 const STORAGE = "photudy_lang";
 
 type Paths<T> = { [K in keyof T & string]: T[K] extends string ? K : `${K}.${Paths<T[K]>}` }[keyof T & string];
@@ -58,6 +60,8 @@ const Context = createContext<I18n | null>(null);
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setState] = useState<UiLang>(current);
   const touched = useRef(false);
+  /** Kayıtlı yerel metinler; null = ayarlar henüz okunmadı (geri yüklenen dil ezilmesin diye yazılmaz). */
+  const [native, setNative] = useState<string | null>(null);
   current = lang; // alt bileşenler çizilmeden önce güncel olsun
 
   useEffect(() => {
@@ -73,8 +77,16 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     ipc.getSettings().then((s) => {
       if (!touched.current && isLang(s[SETTING])) setState(s[SETTING]);
+      setNative(s[NATIVE] ?? "");
     }, console.error);
   }, []);
+
+  useEffect(() => {
+    const json = JSON.stringify({ lang, dir: "ltr", ...DICTS[lang].native });
+    if (native === null || json === native) return;
+    setNative(json);
+    ipc.setSetting(NATIVE, json).catch(console.error);
+  }, [lang, native]);
 
   const value = useMemo<I18n>(
     () => ({

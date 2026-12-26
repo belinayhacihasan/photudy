@@ -1,5 +1,6 @@
 import { translateMessage } from "./errors";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { today } from "./date";
 
 /** IPC okuması + yazma sarmalayıcı: hata gösterir, işlem sonrası yeniler. Eski yanıtlar yok sayılır. */
 export function useData<T>(load: () => Promise<T>, deps: unknown[], initial: T) {
@@ -37,4 +38,31 @@ export function useData<T>(load: () => Promise<T>, deps: unknown[], initial: T) 
   );
 
   return { data, error: translateMessage(error), run, reload };
+}
+
+/** Seçili gün: "bugün"e bakılıyorsa gece yarısı (ve pencere odaklanınca) yeni güne geçer. */
+export function useFollowToday(): [string, Dispatch<SetStateAction<string>>, string] {
+  const [now, setNow] = useState(today);
+  const [day, setDay] = useState(now);
+  const previous = useRef(now);
+
+  useEffect(() => {
+    const check = () => setNow(today());
+    const timer = setInterval(check, 30_000);
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, []);
+
+  useEffect(() => {
+    const was = previous.current;
+    previous.current = now;
+    setDay((d) => (d === was ? now : d));
+  }, [now]);
+
+  return [day, setDay, now];
 }

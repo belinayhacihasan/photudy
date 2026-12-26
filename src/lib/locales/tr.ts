@@ -48,6 +48,9 @@ export const tr: Dict = {
     "short": "Kısa mola",
     "long": "Uzun mola",
     "autoTts": "Flashcard'ları otomatik sesli oku",
+    "reminders": "Hatırlatmalar",
+    "remindersHelp": "Bitmemiş işleri 09:00, 14:00 ve 20:00'de hatırlatır; uygulama kapalıyken de çalışır.",
+    "remindersUnsupported": "Bu sistemde kullanılamıyor (systemd gerekli).",
     "data": "veri & yedekleme",
     "backup": "Tüm Verileri Yedekle ({ext})",
     "restore": "Yedekten Geri Yükle",
@@ -134,6 +137,8 @@ export const tr: Dict = {
     "3": "Düşük"
   },
   "eventModal": {
+    "todoInfo": "Bu, günü gelince to-do listende görünür.",
+    "remindInfo": "09:00, 14:00 ve 20:00'de hatırlatılır.",
     "editLabel": "Etkinliği düzenle",
     "newLabel": "Yeni etkinlik",
     "editTitle": "etkinliği düzenle",
@@ -594,6 +599,14 @@ export const tr: Dict = {
     "headCards": "{n} kart tekrar bekliyor.",
     "headFocus": "{minutes} dk odak! Foton gibisin.",
     "headIdle": "Buradayım. İlk foton için hazırsan söyle."
+  },
+  "native": {
+    "remind9": "Dr. Photon: bugünün işleri",
+    "remind14": "Dr. Photon: listende bekleyenler var",
+    "remind20": "Dr. Photon: gün bitmeden son hatırlatma",
+    "blockTitle": "Photudy Odak Bloğu",
+    "blockBody": "{host} odak modunda izinli değil.",
+    "blockHint": "Dersine dön; bu site mola saatini bekleyebilir."
   },
   "band": {
     "Kızılötesi": "Kızılötesi",

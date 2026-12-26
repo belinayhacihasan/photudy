@@ -4,12 +4,14 @@ import AeroButton from "../components/aero/AeroButton";
 import CalendarWindow from "../components/planner/CalendarWindow";
 import HistoryWindow from "../components/planner/HistoryWindow";
 import TasksWindow from "../components/planner/TasksWindow";
-import { today } from "../lib/date";
+import { useFollowToday } from "../lib/useData";
 
 export default function PlannerView() {
   const { t } = useI18n();
   const [tab, setTab] = useState<"plan" | "history">("plan");
-  const [taskDate, setTaskDate] = useState(today);
+  const [taskDate, setTaskDate] = useFollowToday();
+  /** Takvim değişince bağlı görevler yeniden okunur. */
+  const [calendarRev, setCalendarRev] = useState(0);
 
   const openDay = (day: string) => {
     setTaskDate(day);
@@ -29,8 +31,8 @@ export default function PlannerView() {
       {/* Takvim seçimi sekme değişince korunsun diye gizlenir, sökülmez. */}
       <div hidden={tab !== "plan"}>
         <div className="grid items-start gap-4 min-[1100px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-          <CalendarWindow onShowTasks={setTaskDate} />
-          <TasksWindow date={taskDate} onDate={setTaskDate} />
+          <CalendarWindow onShowTasks={setTaskDate} onChange={() => setCalendarRev((r) => r + 1)} />
+          <TasksWindow date={taskDate} onDate={setTaskDate} calendarRev={calendarRev} />
         </div>
       </div>
       {tab === "history" && <HistoryWindow onOpenDay={openDay} />}

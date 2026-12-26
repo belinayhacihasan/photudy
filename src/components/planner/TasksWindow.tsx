@@ -13,16 +13,17 @@ import TaskCard from "./TaskCard";
 interface Props {
   date: string;
   onDate: (date: string) => void;
+  calendarRev: number;
 }
 
 /** Yukarı/aşağı yalnızca aynı öncelik ve durum grubunda anlamlı. */
 const sameGroup = (a: DailyTask, b?: DailyTask) => !!b && a.priority === b.priority && a.completed === b.completed;
 
-export default function TasksWindow({ date, onDate }: Props) {
+export default function TasksWindow({ date, onDate, calendarRev }: Props) {
   const { t } = useI18n();
   const [title, setTitle] = useState("");
   const [priority, setPriority] = useState<Priority>(2);
-  const { data, error, run } = useData(() => ipc.listDailyTasks(date), [date], [] as DailyTask[]);
+  const { data, error, run } = useData(() => ipc.listDailyTasks(date), [date, calendarRev], [] as DailyTask[]);
   // Gün değişirken önceki günün listesi görünmesin.
   const tasks = data.filter((t) => t.task_date === date);
   const done = tasks.filter((t) => t.completed).length;

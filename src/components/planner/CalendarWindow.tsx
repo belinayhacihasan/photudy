@@ -1,9 +1,9 @@
 import { useI18n } from "../../lib/i18n";
 import { CalendarDays } from "lucide-react";
 import { useState } from "react";
-import { addDays, addMonths, daysBetween, formatDay, today, weekStart } from "../../lib/date";
+import { addDays, addMonths, daysBetween, formatDay, weekStart } from "../../lib/date";
 import { ipc, type CalendarEvent, type EventInput, type EventType } from "../../lib/ipc";
-import { useData } from "../../lib/useData";
+import { useData, useFollowToday } from "../../lib/useData";
 import AeroButton from "../aero/AeroButton";
 import AeroChip from "../aero/AeroChip";
 import AeroWindow from "../aero/AeroWindow";
@@ -14,11 +14,15 @@ const small = "px-3! py-1! text-xs!";
 
 const covers = (e: CalendarEvent, day: string) => e.start_at.slice(0, 10) <= day && (e.end_at ?? e.start_at).slice(0, 10) >= day;
 
-export default function CalendarWindow({ onShowTasks }: { onShowTasks: (day: string) => void }) {
+interface Props {
+  onShowTasks: (day: string) => void;
+  onChange: () => void;
+}
+
+export default function CalendarWindow({ onShowTasks, onChange }: Props) {
   const { t } = useI18n();
-  const now = today();
   const [view, setView] = useState<"month" | "week">("month");
-  const [selected, setSelected] = useState(now);
+  const [selected, setSelected, now] = useFollowToday();
   const [filter, setFilter] = useState<EventType | undefined>();
   const [editing, setEditing] = useState<CalendarEvent | "new" | null>(null);
 
@@ -53,13 +57,17 @@ export default function CalendarWindow({ onShowTasks }: { onShowTasks: (day: str
       editing === "new" || !editing ? ipc.createCalendarEvent(input) : ipc.updateCalendarEvent(editing.id, input),
     );
     if (ok) {
+      onChange();
       setEditing(null);
       setSelected(input.start_at.slice(0, 10));
     }
   };
 
   const remove = async (id: number) => {
-    if (await run(() => ipc.deleteCalendarEvent(id))) setEditing(null);
+    if (await run(() => ipc.deleteCalendarEvent(id))) {
+      onChange();
+      setEditing(null);
+    }
   };
 
   return (

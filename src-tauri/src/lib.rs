@@ -10,6 +10,7 @@ mod notebooks;
 mod paths;
 mod photon;
 mod pomodoro;
+mod remind;
 mod school;
 mod tasks;
 mod tts;
@@ -45,9 +46,18 @@ fn checkpoint(conn: &rusqlite::Connection) {
 pub fn run() {
     // Çökme bekçisi kipi: pencere/Tauri/veritabanı açılmaz.
     let mut args = std::env::args_os().skip(1);
-    if args.next().is_some_and(|a| a == focus::GUARD_ARG) {
+    let mode = args.next();
+    if mode.as_deref().is_some_and(|a| a == focus::GUARD_ARG) {
         if let Some(failsafe) = args.next() {
             focus::guard(failsafe.into());
+        }
+        return;
+    }
+    // Zamanlayıcının penceresiz hatırlatma kipi.
+    if mode.is_some_and(|a| a == remind::REMIND_ARG) {
+        match paths::default_base() {
+            Ok(base) => remind::run(&paths::AppPaths::new(base)),
+            Err(e) => eprintln!("hatırlatma: {e}"),
         }
         return;
     }
@@ -77,6 +87,8 @@ pub fn run() {
             if let Err(e) = pomodoro::seed_presets(&conn) {
                 eprintln!("hazır engel listesi eklenemedi: {e}");
             }
+            let reminders = remind::enabled(&conn);
+            std::thread::spawn(move || remind::sync(reminders));
             app.manage(commands::AppState {
                 db: Mutex::new(conn),
                 paths,
@@ -144,6 +156,8 @@ pub fn run() {
             commands::start_focus_mode,
             commands::stop_focus_mode,
             commands::list_running_user_apps,
+            commands::get_reminder_status,
+            commands::set_reminders_enabled,
             commands::recover_focus_failsafe,
             commands::get_photon_context,
             commands::log_photon_mood,

@@ -1,11 +1,12 @@
 import { useI18n } from "../../lib/i18n";
+import { CalendarDays } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { formatStamp } from "../../lib/date";
 import type { DailyTask, Priority } from "../../lib/ipc";
 import AeroButton from "../aero/AeroButton";
 import AeroProgressBar from "../aero/AeroProgressBar";
 import DeleteButton from "./DeleteButton";
-import { PRIORITIES, PRIORITY_META } from "./meta";
+import { EVENT_META, PRIORITIES, PRIORITY_META } from "./meta";
 
 const small = "px-3! py-1! text-xs!";
 const QUICK = [5, 20, 50, 75, 100];
@@ -62,6 +63,12 @@ export default function TaskCard({ task, canUp, canDown, onMove, onToggle, onEdi
         />
         <div className="min-w-0 flex-1">
           <p className={`text-sm font-bold break-words ${task.completed ? "line-through opacity-70" : ""}`}>{task.title}</p>
+          {task.event_type && (
+            <p className="mt-0.5 flex flex-wrap items-center gap-1 text-xs font-bold break-words text-(--ink-soft)">
+              <CalendarDays size={13} aria-hidden style={{ color: EVENT_META[task.event_type].color }} />
+              {[t(`event.${task.event_type}`), task.event_time, task.event_subject].filter(Boolean).join(" · ")}
+            </p>
+          )}
           {task.completed_at && <p className="text-xs font-bold text-green-600">✔ {formatStamp(task.completed_at)}</p>}
           {task.progress_note && !panel && <p className="text-xs break-words text-(--ink-soft)">📝 {task.progress_note}</p>}
         </div>

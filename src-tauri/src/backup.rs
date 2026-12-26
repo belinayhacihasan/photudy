@@ -514,7 +514,7 @@ mod tests {
         let bytes = zip_of(&[(MANIFEST, GOOD_MANIFEST), (DB_NAME, &db_bytes), ("pdfs/f.pdf", b"%PDF-1.4")]);
         let (_b, dst, mut conn) = app();
         let summary = import(&mut conn, &dst, &bytes).unwrap();
-        assert_eq!((summary.schema_version, summary.counts["books"], summary.counts["photon_messages"], summary.missing), (2, 1, 0, 0));
+        assert_eq!((summary.schema_version, summary.counts["books"], summary.counts["photon_messages"], summary.missing), (db::MIGRATIONS.len() as i64, 1, 0, 0));
     }
 
     #[test]

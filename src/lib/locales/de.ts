@@ -48,6 +48,9 @@ export const de: Dict = {
     "short": "Kurze Pause",
     "long": "Lange Pause",
     "autoTts": "Karteikarten automatisch vorlesen",
+    "reminders": "Erinnerungen",
+    "remindersHelp": "Erinnert um 09:00, 14:00 und 20:00 Uhr an offene Aufgaben, auch wenn die App geschlossen ist.",
+    "remindersUnsupported": "Auf diesem System nicht verfügbar (systemd erforderlich).",
     "data": "Daten & Sicherung",
     "backup": "Alle Daten sichern ({ext})",
     "restore": "Aus Sicherung wiederherstellen",
@@ -134,6 +137,8 @@ export const de: Dict = {
     "3": "Niedrig"
   },
   "eventModal": {
+    "todoInfo": "Das erscheint an seinem Tag in deiner To-do-Liste.",
+    "remindInfo": "Du wirst um 09:00, 14:00 und 20:00 Uhr erinnert.",
     "editLabel": "Termin bearbeiten",
     "newLabel": "Neuer Termin",
     "editTitle": "Termin bearbeiten",
@@ -594,6 +599,14 @@ export const de: Dict = {
     "headCards": "{n} Karte wartet auf Wiederholung.|{n} Karten warten auf Wiederholung.",
     "headFocus": "{minutes} Min. Fokus! Du bist wie ein Photon.",
     "headIdle": "Ich bin da. Sag Bescheid, wenn du für das erste Photon bereit bist."
+  },
+  "native": {
+    "remind9": "Dr. Photon: Aufgaben für heute",
+    "remind14": "Dr. Photon: noch offen auf deiner Liste",
+    "remind20": "Dr. Photon: letzte Erinnerung vor Tagesende",
+    "blockTitle": "Photudy Fokusblock",
+    "blockBody": "{host} ist im Fokusmodus nicht erlaubt.",
+    "blockHint": "Zurück zum Lernen; diese Seite kann bis zur Pause warten."
   },
   "band": {
     "Kızılötesi": "Infrarot",

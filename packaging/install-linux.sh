@@ -16,6 +16,13 @@ refresh() {
 }
 
 if [ "${1:-}" = "--uninstall" ]; then
+  # Reminder timer (written by the app itself).
+  units="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+  if [ -f "$units/photudy-remind.timer" ]; then
+    systemctl --user disable --now photudy-remind.timer >/dev/null 2>&1 || true
+    rm -f "$units/photudy-remind.service" "$units/photudy-remind.timer" "$units/timers.target.wants/photudy-remind.timer"
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
+  fi
   rm -f "$bin_dir/photudy" "$apps/photudy.desktop" "$hicolor"/*/apps/photudy.png "$hicolor/scalable/apps/photudy.svg"
   refresh
   echo "Photudy removed."

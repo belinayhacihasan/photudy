@@ -46,6 +46,9 @@ export const en = {
     "short": "Short break",
     "long": "Long break",
     "autoTts": "Read flashcards aloud automatically",
+    "reminders": "Reminders",
+    "remindersHelp": "Reminds you of unfinished tasks at 09:00, 14:00 and 20:00, even when the app is closed.",
+    "remindersUnsupported": "Not available on this system (systemd required).",
     "data": "data & backup",
     "backup": "Back up all data ({ext})",
     "restore": "Restore from backup",
@@ -132,6 +135,8 @@ export const en = {
     "3": "Low"
   },
   "eventModal": {
+    "todoInfo": "This shows up in your to-do list on its day.",
+    "remindInfo": "You'll be reminded at 09:00, 14:00 and 20:00.",
     "editLabel": "Edit event",
     "newLabel": "New event",
     "editTitle": "edit event",
@@ -592,6 +597,14 @@ export const en = {
     "headCards": "{n} card is waiting for review.|{n} cards are waiting for review.",
     "headFocus": "{minutes} min of focus! You're like a photon.",
     "headIdle": "I'm here. Say when you're ready for the first photon."
+  },
+  "native": {
+    "remind9": "Dr. Photon: today's tasks",
+    "remind14": "Dr. Photon: still waiting on your list",
+    "remind20": "Dr. Photon: last call before the day ends",
+    "blockTitle": "Photudy Focus Block",
+    "blockBody": "{host} is not allowed in focus mode.",
+    "blockHint": "Back to your lesson; this site can wait for the break."
   },
   "band": {
     "Kızılötesi": "Infrared",

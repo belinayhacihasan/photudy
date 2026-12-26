@@ -65,6 +65,17 @@ export interface DailyTask {
   completed_at: string | null;
   created_at: string;
   updated_at: string;
+  /** Takvim etkinliğinden gelen görev; elle eklenende dördü de null. */
+  event_id: number | null;
+  event_type: EventType | null;
+  event_time: string | null;
+  event_subject: string | null;
+}
+
+export interface ReminderStatus {
+  supported: boolean;
+  enabled: boolean;
+  active: boolean;
 }
 
 export interface Book {
@@ -314,11 +325,13 @@ function call<T>(cmd: string, args: Record<string, unknown>, mock: () => T): Pro
 
 // --- Tarayıcı önizlemesi: Rust davranışının localStorage kopyası ---
 
+type TaskRow = Omit<DailyTask, "event_type" | "event_time" | "event_subject">;
+
 interface Store {
   settings: Record<string, string>;
   events: StudyEvent[];
   calendar: CalendarEvent[];
-  tasks: DailyTask[];
+  tasks: TaskRow[];
   books: Book[];
   notebooks: Omit<Notebook, "page_count">[];
   pages: NotebookPage[];
@@ -412,9 +425,73 @@ function cleanTitle(title: string): string {
 const nextOrder = (s: Store, date: string) =>
   Math.max(-1, ...s.tasks.filter((t) => t.task_date === date).map((t) => t.sort_order)) + 1;
 
+/** Görev satırına bağlı etkinliğin tip/saat/ders bilgisini ekler (Rust JOIN kopyası). */
+function taskView(s: Store, task: TaskRow): DailyTask {
+  const e = s.calendar.find((c) => c.id === task.event_id);
+  return { ...task, event_id: e?.id ?? null, event_type: e?.type ?? null, event_time: e?.start_at.slice(11, 16) || null, event_subject: e?.subject ?? null };
+}
+
+function newTask(s: Store, task_date: string, title: string, priority: Priority, event_id: number | null = null): TaskRow {
+  const row: TaskRow = {
+    id: s.nextId++,
+    task_date,
+    title,
+    priority,
+    sort_order: nextOrder(s, task_date),
+    progress_pct: 0,
+    progress_note: "",
+    completed: false,
+    completed_at: null,
+    created_at: now(),
+    updated_at: now(),
+    event_id,
+  };
+  s.tasks.push(row);
+  return row;
+}
+
+/** Etkinliğin kapsadığı günler (en çok 60). */
+function eventDays(e: EventInput): string[] {
+  const first = e.start_at.slice(0, 10);
+  const count = Math.min(daysBetween(first, (e.end_at ?? e.start_at).slice(0, 10)) + 1, 60);
+  return Array.from({ length: count }, (_, i) => addDays(first, i));
+}
+
+/**
+ * `old` yoksa her güne görev. Düzenlemede tamamlanmamışların adı/önceliği güncellenir; aralık dışında kalanlar yeni
+ * günlere taşınır (artan silinir). Silinmiş görev yalnız etkinliğe yeni eklenen günde yeniden oluşur.
+ */
+function syncEventTasks(s: Store, e: CalendarEvent, old?: CalendarEvent) {
+  const days = eventDays(e);
+  const before = new Set(old && eventDays(old));
+  const priority: Priority = e.type === "study_plan" ? 2 : 1;
+  const mine = s.tasks.filter((t) => t.event_id === e.id);
+  const missing = days.filter((d) => !before.has(d) && !mine.some((t) => t.task_date === d));
+  const drop = new Set<number>();
+  for (const task of mine.filter((t) => !t.completed)) {
+    if (!days.includes(task.task_date)) {
+      const day = missing.shift();
+      if (!day) {
+        drop.add(task.id);
+        continue;
+      }
+      task.sort_order = nextOrder(s, day);
+      task.task_date = day;
+    }
+    if (old && (old.title !== e.title || old.type !== e.type)) Object.assign(task, { title: e.title, priority, updated_at: now() });
+  }
+  s.tasks = s.tasks.filter((t) => !drop.has(t.id));
+  for (const day of missing) newTask(s, day, e.title, priority, e.id);
+}
+
+const reminderStatus = (s: Store): ReminderStatus => {
+  const enabled = s.settings.reminders_enabled !== "0";
+  return { supported: true, enabled, active: enabled };
+};
+
 const fold = (v: string) => v.replace(/[İIı]/g, "i").toLowerCase();
 
-function setDone(s: Store, task: DailyTask, done: boolean) {
+function setDone(s: Store, task: TaskRow, done: boolean) {
   const was = task.completed;
   task.completed = done;
   task.completed_at = done ? (task.completed_at ?? now()) : null;
@@ -1079,6 +1156,14 @@ export const ipc = {
       sqlite_version: "-",
     })),
   getAppPaths: () => call<AppPaths | null>("get_app_paths", {}, () => null),
+  getReminderStatus: () => call<ReminderStatus>("get_reminder_status", {}, () => reminderStatus(read())),
+  setRemindersEnabled: (enabled: boolean) =>
+    call<ReminderStatus>("set_reminders_enabled", { enabled }, () =>
+      write((s) => {
+        s.settings.reminders_enabled = enabled ? "1" : "0";
+        return reminderStatus(s);
+      }),
+    ),
   getSettings: () => call<Record<string, string>>("get_settings", {}, () => ({ ...read().settings })),
   setSetting: (key: string, value: string) =>
     call<void>("set_setting", { key, value }, () =>
@@ -1107,56 +1192,52 @@ export const ipc = {
       write((s) => {
         const event = { ...cleanEvent(input), id: s.nextId++, created_at: now(), updated_at: now() };
         s.calendar.push(event);
+        syncEventTasks(s, event);
         addEvent(s, "calendar_event_added", { id: event.id, title: event.title, type: event.type, start_at: event.start_at });
         return event;
       }),
     ),
   updateCalendarEvent: (id: number, input: EventInput) =>
     call<CalendarEvent>("update_calendar_event", { id, input }, () =>
-      write((s) => Object.assign(find(s.calendar, id), cleanEvent(input), { updated_at: now() })),
+      write((s) => {
+        const event = find(s.calendar, id);
+        const old = { ...event };
+        Object.assign(event, cleanEvent(input), { updated_at: now() });
+        syncEventTasks(s, event, old);
+        return event;
+      }),
     ),
   deleteCalendarEvent: (id: number) =>
     call<void>("delete_calendar_event", { id }, () =>
       write((s) => {
         s.calendar = s.calendar.filter((e) => e.id !== id);
+        // Tamamlananlar geçmişte kalır, bağı kopar.
+        s.tasks = s.tasks.filter((t) => t.event_id !== id || t.completed);
+        for (const t of s.tasks) if (t.event_id === id) t.event_id = null;
       }),
     ),
 
   listDailyTasks: (taskDate: string) =>
-    call<DailyTask[]>("list_daily_tasks", { taskDate }, () =>
-      read()
-        .tasks.filter((t) => t.task_date === taskDate)
+    call<DailyTask[]>("list_daily_tasks", { taskDate }, () => {
+      const s = read();
+      return s.tasks
+        .filter((t) => t.task_date === taskDate)
         .sort(
           (a, b) =>
             Number(a.completed) - Number(b.completed) || a.priority - b.priority || a.sort_order - b.sort_order || a.id - b.id,
-        ),
-    ),
+        )
+        .map((t) => taskView(s, t));
+    }),
   createDailyTask: (taskDate: string, title: string, priority: Priority) =>
     call<DailyTask>("create_daily_task", { taskDate, title, priority }, () =>
-      write((s) => {
-        const task: DailyTask = {
-          id: s.nextId++,
-          task_date: taskDate,
-          title: cleanTitle(title),
-          priority,
-          sort_order: nextOrder(s, taskDate),
-          progress_pct: 0,
-          progress_note: "",
-          completed: false,
-          completed_at: null,
-          created_at: now(),
-          updated_at: now(),
-        };
-        s.tasks.push(task);
-        return task;
-      }),
+      write((s) => taskView(s, newTask(s, taskDate, cleanTitle(title), priority))),
     ),
   updateDailyTask: (id: number, title: string, priority: Priority, taskDate: string) =>
     call<DailyTask>("update_daily_task", { id, title, priority, taskDate }, () =>
       write((s) => {
         const task = find(s.tasks, id);
         if (task.task_date !== taskDate || task.priority !== priority) task.sort_order = nextOrder(s, taskDate);
-        return Object.assign(task, { title: cleanTitle(title), priority, task_date: taskDate, updated_at: now() });
+        return taskView(s, Object.assign(task, { title: cleanTitle(title), priority, task_date: taskDate, updated_at: now() }));
       }),
     ),
   toggleTaskComplete: (id: number, completed: boolean) =>
@@ -1166,7 +1247,7 @@ export const ipc = {
         if (completed) task.progress_pct = 100;
         else if (task.progress_pct === 100) task.progress_pct = 0;
         setDone(s, task, completed);
-        return task;
+        return taskView(s, task);
       }),
     ),
   updateTaskProgress: (id: number, progressPct: number, progressNote: string) =>
@@ -1182,7 +1263,7 @@ export const ipc = {
           note: task.progress_note.slice(0, 200),
         });
         setDone(s, task, task.progress_pct === 100);
-        return task;
+        return taskView(s, task);
       }),
     ),
   reorderTasks: (taskDate: string, orderedIds: number[]) =>
@@ -1198,10 +1279,12 @@ export const ipc = {
   listCompletedHistory: (query?: string, limit?: number) =>
     call<DailyTask[]>("list_completed_history", { query, limit }, () => {
       const needle = fold(query?.trim() ?? "");
-      return read()
-        .tasks.filter((t) => t.completed && (fold(t.title).includes(needle) || fold(t.progress_note).includes(needle)))
+      const s = read();
+      return s.tasks
+        .filter((t) => t.completed && (fold(t.title).includes(needle) || fold(t.progress_note).includes(needle)))
         .sort((a, b) => b.completed_at!.localeCompare(a.completed_at!) || b.id - a.id)
-        .slice(0, limit ?? 200);
+        .slice(0, limit ?? 200)
+        .map((t) => taskView(s, t));
     }),
   deleteDailyTask: (id: number) =>
     call<void>("delete_daily_task", { id }, () =>

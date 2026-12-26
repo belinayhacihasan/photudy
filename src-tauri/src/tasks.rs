@@ -19,10 +19,21 @@ pub struct DailyTask {
     pub completed_at: Option<String>,
     pub created_at: String,
     pub updated_at: String,
+    /// Takvimden gelen görevlerde dolu; saat yalnız etkinliğin başlangıç gününde.
+    pub event_id: Option<i64>,
+    pub event_type: Option<String>,
+    pub event_time: Option<String>,
+    pub event_subject: Option<String>,
 }
 
+/// Görevler + bağlı etkinlik alanları; `WHERE`/`ORDER BY` sütun adları yalın kalır.
+const SOURCE: &str = "(SELECT t.*, e.type AS event_type, e.subject AS event_subject, \
+    CASE WHEN t.task_date = substr(e.start_at,1,10) AND length(e.start_at) >= 16 \
+         THEN substr(e.start_at,12,5) END AS event_time \
+    FROM daily_tasks t LEFT JOIN calendar_events e ON e.id = t.event_id)";
 const COLUMNS: &str = "id, task_date, title, priority, sort_order, progress_pct, progress_note, \
-                       completed, completed_at, created_at, updated_at";
+                       completed, completed_at, created_at, updated_at, \
+                       event_id, event_type, event_time, event_subject";
 const NOW: &str = "strftime('%Y-%m-%dT%H:%M:%fZ','now')";
 
 fn from_row(r: &Row) -> rusqlite::Result<DailyTask> {
@@ -38,12 +49,16 @@ fn from_row(r: &Row) -> rusqlite::Result<DailyTask> {
         completed_at: r.get(8)?,
         created_at: r.get(9)?,
         updated_at: r.get(10)?,
+        event_id: r.get(11)?,
+        event_type: r.get(12)?,
+        event_time: r.get(13)?,
+        event_subject: r.get(14)?,
     })
 }
 
 fn get(conn: &Connection, id: i64) -> Result<DailyTask, String> {
     conn.query_row(
-        &format!("SELECT {COLUMNS} FROM daily_tasks WHERE id = ?1"),
+        &format!("SELECT {COLUMNS} FROM {SOURCE} WHERE id = ?1"),
         [id],
         from_row,
     )
@@ -52,7 +67,7 @@ fn get(conn: &Connection, id: i64) -> Result<DailyTask, String> {
 
 fn query(conn: &Connection, tail: &str, args: &[&str]) -> Result<Vec<DailyTask>, String> {
     let mut stmt = conn
-        .prepare(&format!("SELECT {COLUMNS} FROM daily_tasks {tail}"))
+        .prepare(&format!("SELECT {COLUMNS} FROM {SOURCE} {tail}"))
         .map_err(err)?;
     let rows = stmt
         .query_map(rusqlite::params_from_iter(args), from_row)
@@ -73,7 +88,7 @@ fn check(date: &str, title: &str, priority: i64) -> Result<(), String> {
     Ok(())
 }
 
-fn next_sort_order(conn: &Connection, date: &str) -> Result<i64, String> {
+pub(crate) fn next_sort_order(conn: &Connection, date: &str) -> Result<i64, String> {
     conn.query_row(
         "SELECT COALESCE(MAX(sort_order), -1) + 1 FROM daily_tasks WHERE task_date = ?1",
         [date],
@@ -103,13 +118,17 @@ pub fn create(
 ) -> Result<DailyTask, String> {
     let title = title.trim();
     check(task_date, title, priority)?;
+    get(conn, insert(conn, task_date, title, priority, None)?)
+}
+
+pub(crate) fn insert(conn: &Connection, task_date: &str, title: &str, priority: i64, event_id: Option<i64>) -> Result<i64, String> {
     let order = next_sort_order(conn, task_date)?;
     conn.execute(
-        "INSERT INTO daily_tasks (task_date, title, priority, sort_order) VALUES (?1, ?2, ?3, ?4)",
-        params![task_date, title, priority, order],
+        "INSERT INTO daily_tasks (task_date, title, priority, sort_order, event_id) VALUES (?1, ?2, ?3, ?4, ?5)",
+        params![task_date, title, priority, order, event_id],
     )
     .map_err(err)?;
-    get(conn, conn.last_insert_rowid())
+    Ok(conn.last_insert_rowid())
 }
 
 /// Gün veya öncelik değişirse görev yeni grubunun sonuna gider.
