@@ -18,6 +18,10 @@ Photudy puts them under one roof. Exam dates, today's tasks, books, notes, flash
 
 ![Planner with a month calendar and a daily task list](docs/screenshots/planner.png)
 
+**PDF reader** — the book on the left and a notebook on the right, with highlights and typed notes on the page.
+
+![PDF page with coloured highlights and a note, next to a notebook page about derivatives](docs/screenshots/reader.png)
+
 **Notebook** — notes with real math, from a formula toolbar or LaTeX.
 
 ![Calculus notebook page with rendered integrals](docs/screenshots/notebook.png)
@@ -26,9 +30,17 @@ Photudy puts them under one roof. Exam dates, today's tasks, books, notes, flash
 
 ![Flipped flashcard with four rating buttons](docs/screenshots/flashcards.png)
 
+**Pomodoro & focus mode** — a running work session with blocked sites and statistics.
+
+![Pomodoro timer with focus mode active, the block list and focus statistics](docs/screenshots/focus.png)
+
 **Dr. Pengino Po Photon** — comments on your actual day, fully offline.
 
 ![Chat with Dr. Pengino Po Photon, a plush penguin](docs/screenshots/photon.png)
+
+**12 interface languages** — here Arabic (right to left), Japanese, Spanish and Hindi. Your own content stays as you wrote it.
+
+![The planner in Arabic, Japanese, Spanish and Hindi](docs/screenshots/languages.png)
 
 ## How it was made
 
@@ -36,20 +48,48 @@ The idea is entirely my own: bringing these tools together in one app, choosing 
 
 ## Features
 
-- **Planner & daily tasks** — calendar and to-do list in one place.
+- **Planner & daily tasks** — calendar and to-do list in one place. Calendar events show up in the to-do list on their day.
+- **Reminders** — a notification about unfinished tasks at 09:00, again at 14:00 and 20:00 if they are still open. It also works while the app is closed (systemd user timer) and can be turned off in Settings.
 - **School bag** — a PDF bookshelf (search, bookmarks) and a math-friendly notebook with LaTeX formulas.
-- **Flashcards** — unlimited decks and cards, FSRS spaced repetition, offline text-to-speech (Piper, espeak-ng or the WebView voice).
-- **Pomodoro & focus mode** — on Linux: do-not-disturb, a local site filter and an app guard, with automatic restore.
-- **Dr. Pengino Po Photon** — chat, study tactics, stories and a (fictional) biography.
+- **PDF reader** — read a book and take notes side by side, highlight in any colour and type notes onto the page. The original PDF is never modified, and large files are read in parts.
+- **Flashcards** — unlimited decks and cards, FSRS spaced repetition, offline text-to-speech (needs espeak-ng or Piper).
+- **Pomodoro & focus mode** — see below.
+- **Dr. Pengino Po Photon** — chat (saved between sessions), study tactics, stories and a (fictional) biography.
 - **My School** — a customizable page of your school's links and photo.
-- **Languages** — English, Türkçe, Deutsch. Your own content is never translated.
-- **Backup & restore** — one file with all your data.
+- **Languages** — see below.
+- **Backup & restore** — one file with your data, including books, highlights, notes, chat and photos. It can be restored on another computer.
+
+### Focus mode
+
+Focus mode is only available during a running Pomodoro work session. You choose whether it starts automatically with every session (recommended) or you turn it on yourself. It can:
+
+- silence notifications (do not disturb),
+- block websites through a local filter, starting from a ready-made and editable block list,
+- pause blocked apps until the session ends, or only warn you about them.
+
+System settings are restored when focus mode ends, even if the app crashes. The site filter sets the system proxy (KDE and GSettings), so Firefox and Chromium-based browsers need no extra setup as long as they use the system proxy settings.
+
+### Languages
+
+English, 简体中文, हिन्दी, Español, العربية (right to left), Français, Português (Brasil), Русский, Türkçe, Deutsch, 日本語 and Svenska.
+
+The translations were made with AI and have not been reviewed by native speakers. Corrections are welcome: the text lives in [`src/lib/locales/`](src/lib/locales/).
 
 ## Privacy
 
 No account, no cloud, no telemetry. Data is stored on your computer (on Linux: `~/.local/share/photudy`). The app loads no remote assets; the network is used only for external links you open yourself (and to forward your allowed traffic while the focus mode site filter is on).
 
 ## Install (Linux)
+
+Photudy is tested on an Arch-based Linux with KDE Plasma (Wayland). Other distributions and desktops are untested.
+
+### Packages
+
+A `.deb` package and a portable `tar.gz` are on the [Releases page](https://github.com/belinayhacihasan/photudy/releases). The `.deb` has not been tried on Debian or Ubuntu yet.
+
+For flashcard speech, install `espeak-ng` (or set up Piper). For Chinese, Japanese, Arabic and Hindi text, you may also need the Noto fonts.
+
+### From source
 
 Requirements: Node.js with npm, a Rust toolchain, and the [Tauri system dependencies](https://v2.tauri.app/start/prerequisites/) (WebKitGTK 4.1, GTK 3).
 
@@ -76,8 +116,8 @@ npm run build                          # type check + frontend build
 cd src-tauri && cargo test             # backend tests
 ```
 
-The focus mode is developed for KDE Plasma. Other platforms are untested.
-
 ## License
 
 [MIT](LICENSE) © 2026 Belinay Hacıhasanoğlu
+
+The Japanese reading table used for text-to-speech is derived from IPADIC and has its own license: [`src-tauri/data/IPADIC-COPYING`](src-tauri/data/IPADIC-COPYING).
