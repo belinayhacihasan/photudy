@@ -38,9 +38,9 @@ Photudy puts them under one roof. Exam dates, today's tasks, books, notes, flash
 
 ![Chat with Dr. Pengino Po Photon, a plush penguin](docs/screenshots/photon.png)
 
-**12 interface languages** — here Arabic (right to left), Japanese, Spanish and Hindi. Your own content stays as you wrote it.
+**29 interface languages** — here Persian (right to left), Korean, Greek and Thai. Your own content stays as you wrote it.
 
-![The planner in Arabic, Japanese, Spanish and Hindi](docs/screenshots/languages.png)
+![The planner in Persian, Korean, Greek and Thai](docs/screenshots/languages.png)
 
 ## How it was made
 
@@ -52,7 +52,7 @@ The idea is entirely my own: bringing these tools together in one app, choosing 
 - **Reminders** — a notification about unfinished tasks at 09:00, again at 14:00 and 20:00 if they are still open. It also works while the app is closed (systemd user timer) and can be turned off in Settings.
 - **School bag** — a PDF bookshelf (search, bookmarks) and a math-friendly notebook with LaTeX formulas.
 - **PDF reader** — read a book and take notes side by side, highlight in any colour and type notes onto the page. The original PDF is never modified, and large files are read in parts.
-- **Flashcards** — unlimited decks and cards, FSRS spaced repetition, offline text-to-speech (needs espeak-ng or Piper).
+- **Flashcards** — unlimited decks and cards, FSRS spaced repetition, offline text-to-speech in all 29 languages (needs espeak-ng or Piper).
 - **Pomodoro & focus mode** — see below.
 - **Dr. Pengino Po Photon** — chat (saved between sessions), study tactics, stories and a (fictional) biography.
 - **My School** — a customizable page of your school's links and photo.
@@ -71,7 +71,13 @@ System settings are restored when focus mode ends, even if the app crashes. The 
 
 ### Languages
 
-English, 简体中文, हिन्दी, Español, العربية (right to left), Français, Português (Brasil), Русский, Türkçe, Deutsch, 日本語 and Svenska.
+The whole app is available in 29 languages: the interface, Dr. Photon, error messages, notifications and the page shown for blocked sites.
+
+- **Latin script:** Afrikaans, Bahasa Indonesia, Bahasa Melayu, Deutsch, English, Español, Français, Italiano, Magyar, Polski, Português (Brasil), Română, Svenska, Tiếng Việt, Türkçe
+- **Right to left:** العربية, فارسی, اردو, עברית
+- **Other scripts:** Ελληνικά, Русский, Српски, Հայերեն, हिन्दी, বাংলা, ไทย, 한국어, 日本語, 简体中文
+
+Flashcards can be read aloud in the same languages. espeak-ng cannot read Hebrew or Thai on its own, so Photudy adds reading tables for them; if a word is not in the table, the app tells you instead of mispronouncing it. If there is a Piper voice for your language, you can import it in the app; it usually sounds more natural.
 
 The translations were made with AI and have not been reviewed by native speakers. Corrections are welcome: the text lives in [`src/lib/locales/`](src/lib/locales/).
 
@@ -87,7 +93,7 @@ Photudy is tested on an Arch-based Linux with KDE Plasma (Wayland). Other distri
 
 A `.deb` package and a portable `tar.gz` are on the [Releases page](https://github.com/belinayhacihasan/photudy/releases). The `.deb` has not been tried on Debian or Ubuntu yet.
 
-For flashcard speech, install `espeak-ng` (or set up Piper). For Chinese, Japanese, Arabic and Hindi text, you may also need the Noto fonts.
+For flashcard speech, install `espeak-ng` (or set up Piper). For text in non-Latin scripts (Arabic, Bengali, Chinese, Hebrew, Hindi, Japanese, Korean, Thai and others), you may also need the Noto fonts.
 
 ### From source
 

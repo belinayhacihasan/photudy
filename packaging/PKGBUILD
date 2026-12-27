@@ -1,6 +1,6 @@
 # Builds from this local checkout:  cd packaging && makepkg -si
 pkgname=photudy
-pkgver=0.2.0
+pkgver=0.2.1
 pkgrel=1
 pkgdesc="Offline-first study desktop app with Dr. Pengino Po Photon"
 arch=('x86_64')
