@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ipc, isDesktop, type TtsStatus } from "../../lib/ipc";
 import { useData } from "../../lib/useData";
 import AeroButton from "../aero/AeroButton";
+import FileField from "../aero/FileField";
 import { LANGUAGES } from "./meta";
 import Modal from "./Modal";
 import { speak } from "./speak";
@@ -80,11 +81,9 @@ export default function TtsModal({ onClose }: { onClose: () => void }) {
             <p>{t("tts.noModels")}</p>
           )}
         </section>
-        <label className="flex flex-col gap-1 font-bold">
-          {t("tts.import")}
-          <input
-            className="aero-field"
-            type="file"
+        <label className="flex">
+          <FileField
+            text={t("tts.import")}
             multiple
             accept=".onnx,.json"
             disabled={!isDesktop || busy}

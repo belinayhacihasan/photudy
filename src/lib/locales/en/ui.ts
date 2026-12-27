@@ -1,6 +1,8 @@
 /** Kaynak sözlük: anahtarlar ve `{param}` kümesi burada belirlenir. Biçim kuralları: scripts/check-locales.mjs */
 export const ui = {
   "common": {
+    "required": "This field is required.",
+    "invalid": "This value is not valid.",
     "save": "Save",
     "cancel": "Cancel",
     "close": "Close",

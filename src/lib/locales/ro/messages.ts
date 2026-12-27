@@ -9,6 +9,7 @@ export const messages: Messages = {
   "priorityRange": "Prioritatea trebuie să fie 1-3",
   "taskWrongDay": "Sarcina {1} nu aparține acestei zile",
   "notPdf": "Fișierul nu este un PDF valid",
+  "pdfLocked": "PDF-ul este protejat cu parolă. Elimină mai întâi parola.",
   "pdfNotFound": "PDF-ul nu a fost găsit",
   "pdfUnreadable": "PDF-ul nu a putut fi citit: {1}",
   "pdfNoData": "Nu s-au primit date PDF",

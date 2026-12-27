@@ -3,6 +3,7 @@ import { useI18n } from "../../lib/i18n";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import AeroButton from "../aero/AeroButton";
 import AeroWindow from "../aero/AeroWindow";
+import FileField from "../aero/FileField";
 
 export interface Meta {
   title: string;
@@ -60,9 +61,8 @@ export default function MetaModal({ heading, initial, withFile, withColor, onSav
           {withFile && (
             <label className={label}>
               {t("bag.pdfFile")}
-              <input
-                className="aero-field"
-                type="file"
+              <FileField
+                text={meta.file?.name ?? t("bag.choosePdf")}
                 accept="application/pdf,.pdf"
                 required
                 onChange={(e) => {

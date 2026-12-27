@@ -9,6 +9,7 @@ export const messages: Messages = {
   "priorityRange": "A prioritás 1-3 lehet",
   "taskWrongDay": "A feladat ({1}) nem ehhez a naphoz tartozik",
   "notPdf": "A fájl nem érvényes PDF",
+  "pdfLocked": "A PDF jelszóval védett. Előbb távolítsd el a jelszót.",
   "pdfNotFound": "A PDF nem található",
   "pdfUnreadable": "Nem sikerült beolvasni a PDF-et: {1}",
   "pdfNoData": "Nem érkezett PDF-adat",

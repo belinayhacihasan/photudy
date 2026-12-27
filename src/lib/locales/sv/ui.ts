@@ -2,6 +2,8 @@ import type { Ui } from "../en/ui";
 
 export const ui: Ui = {
   "common": {
+    "required": "Fältet är obligatoriskt.",
+    "invalid": "Värdet är ogiltigt.",
     "save": "Spara",
     "cancel": "Avbryt",
     "close": "Stäng",

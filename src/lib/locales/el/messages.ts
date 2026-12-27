@@ -9,6 +9,7 @@ export const messages: Messages = {
   "priorityRange": "Η προτεραιότητα πρέπει να είναι 1-3",
   "taskWrongDay": "Η εργασία {1} δεν ανήκει σε αυτή την ημέρα",
   "notPdf": "Το αρχείο δεν είναι έγκυρο PDF",
+  "pdfLocked": "Το PDF προστατεύεται με κωδικό. Αφαίρεσε πρώτα τον κωδικό.",
   "pdfNotFound": "Το PDF δεν βρέθηκε",
   "pdfUnreadable": "Δεν ήταν δυνατή η ανάγνωση του PDF: {1}",
   "pdfNoData": "Δεν ελήφθησαν δεδομένα PDF",

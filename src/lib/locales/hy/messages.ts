@@ -9,6 +9,7 @@ export const messages: Messages = {
   "priorityRange": "Առաջնահերթությունը պետք է լինի 1-3",
   "taskWrongDay": "{1} առաջադրանքն այս օրվանը չէ",
   "notPdf": "Ֆայլը վավեր PDF չէ",
+  "pdfLocked": "PDF-ը պաշտպանված է գաղտնաբառով։ Նախ հեռացրու գաղտնաբառը։",
   "pdfNotFound": "PDF-ը չի գտնվել",
   "pdfUnreadable": "Չհաջողվեց կարդալ PDF-ը՝ {1}",
   "pdfNoData": "PDF-ի տվյալներ չեն ստացվել",

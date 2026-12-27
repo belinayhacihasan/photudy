@@ -2,6 +2,8 @@ import type { Ui } from "../en/ui";
 
 export const ui: Ui = {
   "common": {
+    "required": "Acest câmp este obligatoriu.",
+    "invalid": "Această valoare nu este validă.",
     "save": "Salvează",
     "cancel": "Anulează",
     "close": "Închide",

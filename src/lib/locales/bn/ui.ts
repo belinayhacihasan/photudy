@@ -2,6 +2,8 @@ import type { Ui } from "../en/ui";
 
 export const ui: Ui = {
   "common": {
+    "required": "এই ঘরটি পূরণ করা আবশ্যক।",
+    "invalid": "এই মানটি সঠিক নয়।",
     "save": "সংরক্ষণ করুন",
     "cancel": "বাতিল",
     "close": "বন্ধ করুন",

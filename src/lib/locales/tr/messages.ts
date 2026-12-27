@@ -13,6 +13,7 @@ export const messages: Messages = {
   "priorityRange": "Öncelik 1-3 olmalı",
   "taskWrongDay": "Görev {1} bu güne ait değil",
   "notPdf": "Dosya geçerli bir PDF değil",
+  "pdfLocked": "PDF parola korumalı. Önce parolayı kaldırın.",
   "pdfNotFound": "PDF bulunamadı",
   "pdfUnreadable": "PDF okunamadı: {1}",
   "pdfNoData": "PDF verisi alınamadı",

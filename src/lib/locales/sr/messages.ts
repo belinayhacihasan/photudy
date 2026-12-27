@@ -9,6 +9,7 @@ export const messages: Messages = {
   "priorityRange": "Приоритет мора бити 1-3",
   "taskWrongDay": "Задатак {1} не припада овом дану",
   "notPdf": "Датотека није исправан PDF",
+  "pdfLocked": "PDF је заштићен лозинком. Прво уклони лозинку.",
   "pdfNotFound": "PDF није пронађен",
   "pdfUnreadable": "Читање PDF-а није успело: {1}",
   "pdfNoData": "Подаци PDF-а нису примљени",

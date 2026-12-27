@@ -9,6 +9,7 @@ export const messages: Messages = {
   "priorityRange": "La prioridad debe ser de 1 a 3",
   "taskWrongDay": "La tarea {1} no pertenece a este día",
   "notPdf": "El archivo no es un PDF válido",
+  "pdfLocked": "El PDF está protegido con contraseña. Quítala primero.",
   "pdfNotFound": "PDF no encontrado",
   "pdfUnreadable": "No se pudo leer el PDF: {1}",
   "pdfNoData": "No se recibieron datos del PDF",

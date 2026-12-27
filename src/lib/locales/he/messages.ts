@@ -9,6 +9,7 @@ export const messages: Messages = {
   "priorityRange": "העדיפות חייבת להיות בין 1 ל־3",
   "taskWrongDay": "משימה {1} אינה שייכת ליום הזה",
   "notPdf": "הקובץ אינו PDF תקין",
+  "pdfLocked": "קובץ ה־PDF מוגן בסיסמה. יש להסיר קודם את הסיסמה.",
   "pdfNotFound": "ה־PDF לא נמצא",
   "pdfUnreadable": "לא ניתן לקרוא את ה־PDF: {1}",
   "pdfNoData": "לא התקבלו נתוני PDF",

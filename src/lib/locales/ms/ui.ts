@@ -2,6 +2,8 @@ import type { Ui } from "../en/ui";
 
 export const ui: Ui = {
   "common": {
+    "required": "Medan ini wajib diisi.",
+    "invalid": "Nilai ini tidak sah.",
     "save": "Simpan",
     "cancel": "Batal",
     "close": "Tutup",

@@ -2,6 +2,8 @@ import type { Ui } from "../en/ui";
 
 export const ui: Ui = {
   "common": {
+    "required": "Ezt a mezőt kötelező kitölteni.",
+    "invalid": "Ez az érték érvénytelen.",
     "save": "Mentés",
     "cancel": "Mégse",
     "close": "Bezárás",

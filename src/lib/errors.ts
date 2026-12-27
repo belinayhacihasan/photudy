@@ -14,6 +14,9 @@ const PATTERNS = (Object.keys(turkish) as (keyof Messages)[]).map((key) => ({
 export function translateMessage(message: string): string {
   if (!message) return message;
   const own = content(getLang()).messages;
+  // pdf.js hataları İngilizce gelir.
+  if (/^(Error: )?InvalidPDFException/.test(message)) return own.notPdf;
+  if (/^(Error: )?PasswordException/.test(message)) return own.pdfLocked;
   // Tarayıcı önizlemesindeki "simülasyon" etiketi (motor adı / proxy adresi).
   if (message.includes(turkish.simulation)) return message.replace(turkish.simulation, own.simulation);
   for (const { key, re } of PATTERNS) {

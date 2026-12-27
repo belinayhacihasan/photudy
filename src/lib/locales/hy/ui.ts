@@ -2,6 +2,8 @@ import type { Ui } from "../en/ui";
 
 export const ui: Ui = {
   "common": {
+    "required": "Այս դաշտը պարտադիր է։",
+    "invalid": "Այս արժեքը վավեր չէ։",
     "save": "Պահել",
     "cancel": "Չեղարկել",
     "close": "Փակել",

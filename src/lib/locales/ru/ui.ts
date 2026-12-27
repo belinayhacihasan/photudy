@@ -2,6 +2,8 @@ import type { Ui } from "../en/ui";
 
 export const ui: Ui = {
   "common": {
+    "required": "Это поле обязательно.",
+    "invalid": "Недопустимое значение.",
     "save": "Сохранить",
     "cancel": "Отмена",
     "close": "Закрыть",

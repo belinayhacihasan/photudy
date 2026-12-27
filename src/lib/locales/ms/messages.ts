@@ -9,6 +9,7 @@ export const messages: Messages = {
   "priorityRange": "Keutamaan mestilah 1-3",
   "taskWrongDay": "Tugasan {1} bukan milik hari tersebut",
   "notPdf": "Fail itu bukan PDF yang sah",
+  "pdfLocked": "PDF ini dilindungi kata laluan. Buang kata laluannya dahulu.",
   "pdfNotFound": "PDF tidak ditemui",
   "pdfUnreadable": "Tidak dapat membaca PDF: {1}",
   "pdfNoData": "Tiada data PDF diterima",
