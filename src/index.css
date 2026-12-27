@@ -85,6 +85,8 @@ button:focus-visible { outline: 2px solid #ffd94a; outline-offset: 2px; }
   background: linear-gradient(180deg, rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.15));
   pointer-events: none;
 }
+/* Tam genişlikte düğme satıra sığmazsa alta iner, pencereden taşmaz */
+.gel.w-full { white-space: normal; }
 button.gel:hover { filter: brightness(1.08); }
 button.gel:active { transform: translateY(1px); filter: brightness(0.94); }
 .gel-green {

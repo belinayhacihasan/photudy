@@ -42,7 +42,7 @@ export default function ToolsWindow({ tab, onTab, current, onMood, onDone, class
             <p className="text-xs text-(--ink-soft)">{t("tools.how")}</p>
             <div className="flex flex-wrap gap-1.5">
               {moods(lang).map((m) => (
-                <AeroButton key={m.id} variant={current?.moodId === m.id ? "blue" : "white"} className="px-3! py-1! text-xs!" onClick={() => onMood(m.id)}>
+                <AeroButton key={m.id} variant={current?.moodId === m.id ? "blue" : "white"} className="max-w-full px-3! py-1! text-xs! whitespace-normal!" onClick={() => onMood(m.id)}>
                   <span aria-hidden>{m.icon} </span>
                   {m.label}
                 </AeroButton>
