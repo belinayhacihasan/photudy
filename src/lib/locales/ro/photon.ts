@@ -28,7 +28,7 @@ export const photon: Photon = {
       "steps": [
         "Păstrează cardurile mici: un card, o singură informație.",
         "Încearcă pe bune să spui răspunsul înainte să te uiți.",
-        "Notează sincer: dacă nu ți-a venit, „Din nou” nu e un eșec, e o informație.",
+        "Evaluează sincer: dacă nu ți-a venit, „Din nou” nu e un eșec, e o informație.",
         "Încearcă să termini zilnic cardurile scadente; scurt și regulat bate lung și rar."
       ]
     },
@@ -68,7 +68,7 @@ export const photon: Photon = {
   "anecdotes": {
     "plate": {
       "title": "Farfuria care se rotește",
-      "fact": "În cantina de la Cornell, clătinarea și rotirea unei farfurii aruncate în aer i-au atras atenția lui Feynman, care le-a calculat doar de amuzament. A povestit apoi că joaca asta l-a readus cu chef spre cercetare.",
+      "fact": "În cantina de la Cornell, clătinarea și rotirea unei farfurii aruncate în aer i-au atras atenția lui Feynman, care le-a calculat doar de amuzament. A povestit apoi că joaca asta i-a redat cheful de cercetare.",
       "penguin": "Am încercat și eu să prind farfuria. Se pare că momentul cinetic nu se prinde cu aripioara.",
       "lesson": "Când te blochezi, joacă-te cu un colțișor al subiectului care te face curios."
     },
@@ -104,7 +104,7 @@ export const photon: Photon = {
     },
     "violin": {
       "title": "Lina",
-      "fact": "Einstein își numea vioara „Lina”; se întorcea spre muzică atunci când gândea și se odihnea.",
+      "fact": "Einstein își numea vioara „Lina”; recurgea la muzică atunci când gândea și se odihnea.",
       "penguin": "Am încercat să-l acompaniez. Acustic de neuitat, muzical discutabil.",
       "lesson": "Pauza face parte din muncă: dă minții altă treabă și uneori soluția vine între timp."
     },
@@ -190,7 +190,7 @@ export const photon: Photon = {
         },
         {
           "action": "Îți întinde un creion.",
-          "text": "Principiul incertitudinii pare să se aplice și notelor: acum nu le poți măsura. Pregătirea, în schimb, o poți.",
+          "text": "Principiul incertitudinii pare să se aplice și notelor: acum nu le poți măsura. Pregătirea, în schimb, se poate măsura.",
           "micro": "Citește o singură întrebare dintr-un examen trecut și scrie primul pas."
         },
         {

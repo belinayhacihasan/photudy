@@ -68,7 +68,7 @@ export const photon: Photon = {
   "anecdotes": {
     "plate": {
       "title": "Il piatto che gira",
-      "fact": "Nella mensa di Cornell, l'oscillazione e la rotazione di un piatto lanciato in aria attirarono l'attenzione di Feynman, che le calcolò per puro divertimento. Disse poi che quel gioco lo aveva riacceso per la ricerca.",
+      "fact": "Nella mensa di Cornell, l'oscillazione e la rotazione di un piatto lanciato in aria attirarono l'attenzione di Feynman, che le calcolò per puro divertimento. Disse poi che quel gioco gli aveva riacceso la voglia di fare ricerca.",
       "penguin": "Ho provato anch'io ad afferrare il piatto. A quanto pare il momento angolare non si prende con una pinna.",
       "lesson": "Quando ti blocchi, gioca con un angolino dell'argomento che ti incuriosisce."
     },

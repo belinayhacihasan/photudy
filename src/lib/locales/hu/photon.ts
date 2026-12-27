@@ -17,13 +17,13 @@ export const photon: Photon = {
       "why": "Az újraolvasás ismerősség érzetét kelti; az emlékezetet a csukott könyv melletti felidézés erősíti.",
       "steps": [
         "Olvass el egy részt, és csukd be a könyvet.",
-        "Nézés nélkül írd le vagy mondd ki hangosan, mire emlékszel.",
+        "Fejből írd le vagy mondd ki hangosan, mire emlékszel.",
         "Nyisd ki a könyvet, és más színnel pótold a hiányokat.",
         "Alakítsd a hiányokat 3 kérdéssé; holnap először ezekre válaszolj."
       ]
     },
     "fsrs": {
-      "title": "Az FSRS időzített ismétlés tudománya",
+      "title": "Az FSRS-alapú időzített ismétlés tudománya",
       "why": "A felejtési görbe az idővel lefelé tart. Az FSRS követi minden kártya nehézségét és stabilitását, és az ismétlést akkorra időzíti, amikor már majdnem elfelejtenéd.",
       "steps": [
         "Legyenek kicsik a kártyák: egy kártya, egy tény.",
@@ -34,20 +34,20 @@ export const photon: Photon = {
     },
     "math": {
       "title": "Stratégia matek- és integrálfeladatokhoz",
-      "why": "A feladatmegoldás keresés; a módszeres keresés gyorsabb, mint a bámulás.",
+      "why": "A feladatmegoldás keresés; a módszeres keresés gyorsabb, mint a papír bámulása.",
       "steps": [
         "Írd fel, mi adott, mi a kérdés és mi az értelmezési tartomány; ha lehet, rajzold le.",
         "Integráloknál próbáld sorban: egyszerűsítés, helyettesítés (u), parciális integrálás, parciális törtekre bontás, trigonometrikus helyettesítés.",
         "Elakadtál? Oldj meg egy könnyebb speciális esetet.",
-        "Ellenőrizd az eredményt: deriváld, próbáld ki a határértékeken és a mértékegységeken.",
+        "Ellenőrizd az eredményt: deriváld, nézd meg a tartomány szélein, és egyeztesd a mértékegységeket.",
         "Csukd be a megoldást, és másnap oldd meg újra az elejétől."
       ]
     },
     "exam": {
-      "title": "Entrópiakordában tartás vizsgahéten",
+      "title": "Az entrópia kordában tartása a vizsgahéten",
       "why": "A terv nélküli hét magától szétesik. A rend fenntartásához kicsi, de folyamatos munka kell.",
       "steps": [
-        "Írd be a vizsgákat a naptárba; rendezd őket közelség és a hiányaid szerint.",
+        "Írd be a vizsgákat a naptárba; rendezd őket időpont és a hiányosságaid szerint.",
         "Naponta legfeljebb 3 fő célt tűzz ki.",
         "Váltogasd a témákat, és oldj meg korábbi vizsgasorokat időre.",
         "Ne nyirbáld meg az alvást: az emlékezet alvás közben rögzül.",
@@ -73,7 +73,7 @@ export const photon: Photon = {
       "lesson": "Ha elakadsz, játssz a téma egy kis szegletével, amely kíváncsivá tesz."
     },
     "notebook": {
-      "title": "A nem tudott dolgok füzete",
+      "title": "Füzet arról, amit nem tudok",
       "fact": "Princetoni diákként Feynman egy füzetnek ezt a címet adta: „füzet azokról a dolgokról, amiket nem tudok”, és darabonként szedte szét, majd építette fel újra a hiányosságait.",
       "penguin": "Az enyémben az első bejegyzés a „repülés” volt. Még mindig nyitott probléma.",
       "lesson": "Amit nem tudsz, annak a listája nem szégyen, hanem tanulási térkép."
@@ -141,7 +141,7 @@ export const photon: Photon = {
       ]
     },
     "overwhelmed": {
-      "label": "Összecsaptak a hullámok",
+      "label": "Túl sok ez nekem",
       "replies": [
         {
           "action": "Egyetlen kupacba rendezi az asztalon heverő papírokat.",
@@ -186,11 +186,11 @@ export const photon: Photon = {
         {
           "action": "Kihúzza magát a kvantumfizika-könyv mellett.",
           "text": "A drukk a rendszeredbe betáplált energia. Ha a feladatokra irányítjuk, munkát végez.",
-          "micro": "Nézés nélkül írj le 3 dolgot, amit tudsz. Van szilárd talaj a lábad alatt."
+          "micro": "Fejből írj le 3 dolgot, amit tudsz. Van szilárd talaj a lábad alatt."
         },
         {
           "action": "Átnyújt egy ceruzát.",
-          "text": "A határozatlansági elv, úgy tűnik, a vizsgaeredményekre is érvényes: most nem mérheted meg. A felkészülésedet viszont igen.",
+          "text": "A határozatlansági elv, úgy tűnik, a vizsgaeredményekre is érvényes: most nem mérheted meg őket. A felkészülésedet viszont igen.",
           "micro": "Olvass el csak egy korábbi vizsgakérdést, és írd le az első lépést."
         },
         {
@@ -237,7 +237,7 @@ export const photon: Photon = {
       {
         "stage": "Doktori képzés (Ph.D.)",
         "place": "Caltech (California Institute of Technology) — kvantumelektrodinamika (QED) és a fotonlendület dinamikája",
-        "story": "Disszertáció: „Nagy kvantumugrások kis szárnyakkal: az entrópia tanulásáról”."
+        "story": "Disszertáció: „Nagy kvantumugrások kis szárnyakkal: a tanulás entrópiájáról”."
       },
       {
         "stage": "Ma",
@@ -279,7 +279,7 @@ export const photon: Photon = {
       "Fotonlendület",
       "Entrópiagazdálkodás",
       "Alagutazás a halogatás gátján át",
-      "Halas keksz",
+      "Halas kréker",
       "Forró tea hideg időben"
     ],
     "motto": "A tapadási súrlódás nagyobb a csúszásinál — csak az első 2 percen juss túl, a többit a lendület intézi!",

@@ -8,13 +8,13 @@ export const photon: Photon = {
       "steps": [
         "Zapisz nazwę tematu na górze czystej kartki.",
         "Wyjaśnij go prostymi zdaniami komuś, kto nic o nim nie wie (na przykład pingwinowi).",
-        "Zaznacz miejsca, w których pojawia się zacięcie albo ucieczka w żargon.",
+        "Zaznacz miejsca, w których się zacinasz albo chowasz za żargonem.",
         "Przerób ze źródła tylko tę część, a potem wyjaśnij od początku, krócej."
       ]
     },
     "recall": {
       "title": "Aktywne przypominanie",
-      "why": "Ponowne czytanie daje poczucie znajomości; pamięć wzmacnia próba przypomnienia przy zamkniętej książce.",
+      "why": "Ponowne czytanie daje poczucie, że już to znasz; pamięć wzmacnia dopiero próba przypomnienia sobie przy zamkniętej książce.",
       "steps": [
         "Przeczytaj fragment i zamknij książkę.",
         "Bez zaglądania zapisz albo powiedz na głos, co pamiętasz.",
@@ -23,18 +23,18 @@ export const photon: Photon = {
       ]
     },
     "fsrs": {
-      "title": "Nauka o powtórkach FSRS",
+      "title": "FSRS: nauka o powtórkach rozłożonych w czasie",
       "why": "Krzywa zapominania opada z czasem. FSRS śledzi trudność i stabilność każdej fiszki i planuje powtórkę blisko chwili, w której informacja by uciekła.",
       "steps": [
         "Twórz małe fiszki: jedna fiszka, jeden fakt.",
-        "Naprawdę spróbuj powiedzieć odpowiedź, zanim zajrzysz.",
+        "Naprawdę spróbuj odpowiedzieć, zanim zajrzysz.",
         "Oceniaj uczciwie: jeśli nie udało się przypomnieć, „Jeszcze raz” to nie porażka, tylko dane.",
-        "Staraj się codziennie czyścić zaległe fiszki; krótko i regularnie wygrywa z długo i rzadko."
+        "Staraj się codziennie przerobić wszystkie fiszki do powtórki; krótko i regularnie wygrywa z długo i rzadko."
       ]
     },
     "math": {
       "title": "Strategia na zadania z matematyki i całek",
-      "why": "Rozwiązywanie zadania to szukanie; szukanie systematyczne jest szybsze niż wpatrywanie się.",
+      "why": "Rozwiązywanie zadania to szukanie; szukanie systematyczne jest szybsze niż wpatrywanie się w kartkę.",
       "steps": [
         "Wypisz dane, szukane i dziedzinę; jeśli się da, zrób szkic.",
         "Przy całkach próbuj po kolei: uproszczenie, podstawienie (u), całkowanie przez części, ułamki proste, podstawienie trygonometryczne.",
@@ -47,7 +47,7 @@ export const photon: Photon = {
       "title": "Kontrola entropii w tygodniu egzaminów",
       "why": "Tydzień bez planu sam się rozsypuje. Utrzymanie porządku wymaga małej, ale ciągłej pracy.",
       "steps": [
-        "Wpisz egzaminy do kalendarza; ułóż je według bliskości i twoich braków.",
+        "Wpisz egzaminy do kalendarza; ułóż je według terminu i swoich braków.",
         "Ustal najwyżej 3 główne cele na dzień.",
         "Przeplataj tematy i rozwiązuj arkusze z poprzednich lat na czas.",
         "Nie obcinaj snu: pamięć utrwala się, gdy śpisz.",
@@ -56,7 +56,7 @@ export const photon: Photon = {
     },
     "friction": {
       "title": "Pokonać tarcie statyczne: reguła 2 minut",
-      "why": "Trudniej ruszyć ciało spoczywające, niż utrzymać je w ruchu. Zmniejsz start.",
+      "why": "Trudniej ruszyć ciało spoczywające, niż utrzymać je w ruchu. Niech początek będzie malutki.",
       "steps": [
         "Wybierz tylko pierwszy dwuminutowy krok: otwórz stronę, napisz tytuł, przeczytaj jedno pytanie.",
         "Ustaw minutnik na 2 minuty i rób tylko to.",
@@ -68,7 +68,7 @@ export const photon: Photon = {
   "anecdotes": {
     "plate": {
       "title": "Wirujący talerz",
-      "fact": "W stołówce na Cornell uwagę Feynmana przykuło to, jak rzucony w powietrze talerz chybocze się i wiruje; policzył to dla czystej zabawy. Mówił później, że ta zabawa na nowo rozbudziła w nim chęć do badań.",
+      "fact": "W stołówce Uniwersytetu Cornella uwagę Feynmana przykuło to, jak rzucony w powietrze talerz chybocze się i wiruje; policzył to dla czystej zabawy. Mówił później, że ta zabawa na nowo rozbudziła w nim chęć do badań.",
       "penguin": "Też próbowałem złapać talerz. Okazuje się, że momentu pędu płetwą się nie chwyci.",
       "lesson": "Gdy utkniesz, pobaw się małym kawałkiem tematu, który cię ciekawi."
     },
@@ -92,7 +92,7 @@ export const photon: Photon = {
     },
     "compass": {
       "title": "Kompas",
-      "fact": "Einstein nigdy nie zapomniał kompasu, który zobaczył jako małe dziecko: igła znajdowała kierunek, choć nic jej nie dotykało. Musiał się za tym kryć ukryty porządek.",
+      "fact": "Einstein nigdy nie zapomniał kompasu, który zobaczył jako małe dziecko: igła znajdowała kierunek, choć nic jej nie dotykało. Musiał się za tym kryć jakiś głębszy porządek.",
       "penguin": "Ja też dałem mu kompas. Gdy wskazał biegun południowy, bardzo się wzruszyłem.",
       "lesson": "Zacznij lekcję od jednego „dlaczego tak jest?”; ciekawość to dobre paliwo."
     },
@@ -121,7 +121,7 @@ export const photon: Photon = {
   },
   "moods": {
     "tired": {
-      "label": "Zmęczenie",
+      "label": "Nie mam siły",
       "replies": [
         {
           "action": "Klapie obok ciebie jak poduszka.",
@@ -130,7 +130,7 @@ export const photon: Photon = {
         },
         {
           "action": "Skrzydłem lekko przygasza światło.",
-          "text": "Zmęczony mózg nie jest winny, tylko wysyła sygnał. Odpoczynek to część doświadczenia.",
+          "text": "Zmęczony mózg nie jest winny, tylko wysyła sygnał. Odpoczynek to część eksperymentu.",
           "micro": "Zamknij oczy na 2 minuty i spokojnie oddychaj; potem odwróć jedną fiszkę."
         },
         {
@@ -141,7 +141,7 @@ export const photon: Photon = {
       ]
     },
     "overwhelmed": {
-      "label": "Przytłoczenie",
+      "label": "Przytłacza mnie to",
       "replies": [
         {
           "action": "Zgarnia papiery z biurka w jeden stos.",
@@ -161,7 +161,7 @@ export const photon: Photon = {
       ]
     },
     "procrastinating": {
-      "label": "Odkładanie na później",
+      "label": "Odkładam na później",
       "replies": [
         {
           "action": "Delikatnie popycha płetwą twoje krzesło.",
@@ -201,7 +201,7 @@ export const photon: Photon = {
       ]
     },
     "unfocused": {
-      "label": "Brak skupienia",
+      "label": "Nie mogę się skupić",
       "replies": [
         {
           "action": "Zdmuchuje kurz z soczewki.",
@@ -237,12 +237,12 @@ export const photon: Photon = {
       {
         "stage": "Doktorat",
         "place": "Caltech (California Institute of Technology) — elektrodynamika kwantowa (QED) i dynamika pędu fotonów",
-        "story": "Rozprawa: „Wielkie skoki kwantowe na małych skrzydłach: o uczeniu się entropii”."
+        "story": "Rozprawa: „Wielkie skoki kwantowe na małych skrzydłach: o entropii uczenia się”."
       },
       {
         "stage": "Dzisiaj",
         "place": "Pracownia Photudy",
-        "story": "Siedzi przed swoją półką i rozdaje tym, którzy utknęli, pęd, gorącą herbatę i mikrozadania na 2 minuty."
+        "story": "Siedzi przed swoją półką i studentom, którzy utknęli, rozdaje pęd, gorącą herbatę i dwuminutowe mikrozadania."
       }
     ],
     "friends": [
