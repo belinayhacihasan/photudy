@@ -10,7 +10,7 @@ export type { UiLang };
 /** Seçicilerdeki sıra: Latin adlar alfabetik, sonra diğer yazılar. */
 const ORDER = new Intl.Collator("en");
 export const UI_LANGS = (Object.keys(LANGS) as UiLang[])
-  .map((id) => ({ id, name: LANGS[id].name, tag: LANGS[id].locale.split("-u-")[0] }))
+  .map((id) => ({ id, name: LANGS[id].name, flag: LANGS[id].flag, tag: LANGS[id].locale.split("-u-")[0] }))
   .sort((a, b) => ORDER.compare(a.name, b.name));
 
 /** Her dil klasörü ayrı parça; İngilizce gömülü. Eksik `index.ts`'i check-locales yakalar. */

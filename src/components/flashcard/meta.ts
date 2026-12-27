@@ -1,40 +1,15 @@
 import type { CardTheme, FsrsState } from "../../lib/ipc";
 import { getLang, getLocale, translate } from "../../lib/i18n";
+import { LANGS, type UiLang } from "../../lib/locales/langs";
 
 export const THEMES: CardTheme[] = ["classic-cream", "physics-chalkboard", "pastel-card", "night-neon"];
 
 /** Deck seslendirme dilleri (arayüz dilinden bağımsız). */
-export const LANGUAGES: [code: string, flag: string][] = [
-  ["de-DE", "🇩🇪"],
-  ["en-US", "🇺🇸"],
-  ["tr-TR", "🇹🇷"],
-  ["fr-FR", "🇫🇷"],
-  ["es-ES", "🇪🇸"],
-  ["ja-JP", "🇯🇵"],
-  ["zh-CN", "🇨🇳"],
-  ["hi-IN", "🇮🇳"],
-  ["ar", "🇸🇦"],
-  ["pt-BR", "🇧🇷"],
-  ["ru-RU", "🇷🇺"],
-  ["sv-SE", "🇸🇪"],
-  ["bn-BD", "🇧🇩"],
-  ["ur-PK", "🇵🇰"],
-  ["id-ID", "🇮🇩"],
-  ["vi-VN", "🇻🇳"],
-  ["ko-KR", "🇰🇷"],
-  ["fa-IR", "🇮🇷"],
-  ["it-IT", "🇮🇹"],
-  ["th-TH", "🇹🇭"],
-  ["pl-PL", "🇵🇱"],
-  ["ms-MY", "🇲🇾"],
-  ["af-ZA", "🇿🇦"],
-  ["ro-RO", "🇷🇴"],
-  ["sr-RS", "🇷🇸"],
-  ["he-IL", "🇮🇱"],
-  ["hu-HU", "🇭🇺"],
-  ["hy-AM", "🇦🇲"],
-  ["el-GR", "🇬🇷"],
-];
+export const LANGUAGES = [
+  "de-DE", "en-US", "tr-TR", "fr-FR", "es-ES", "ja-JP", "zh-CN", "hi-IN", "ar", "pt-BR",
+  "ru-RU", "sv-SE", "bn-BD", "ur-PK", "id-ID", "vi-VN", "ko-KR", "fa-IR", "it-IT", "th-TH",
+  "pl-PL", "ms-MY", "af-ZA", "ro-RO", "sr-RS", "he-IL", "hu-HU", "hy-AM", "el-GR",
+].map((code) => [code, LANGS[code.split("-")[0] as UiLang].flag]);
 
 export const languageName = (code: string) => new Intl.DisplayNames(getLocale(), { type: "language" }).of(code.split("-")[0]) ?? code;
 

@@ -1,14 +1,15 @@
 import { useI18n, UI_LANGS, type UiLang } from "../lib/i18n";
-import { Check, Globe } from "lucide-react";
+import { Check, ChevronDown, Globe } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
-/** Üst bardaki dil menüsü: her dil kendi adıyla. Oklar ve ilk harf gezer, Enter/Boşluk seçer, Escape kapatır. */
-export default function LanguageMenu() {
+/** Dil menüsü (üst bar; `field`: Ayarlar'da alan görünümü): her dil kendi adı ve bayrağıyla. Oklar ve ilk harf gezer, Enter/Boşluk seçer, Escape kapatır. */
+export default function LanguageMenu({ field = false }: { field?: boolean }) {
   const { t, lang, setLang } = useI18n();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
-  const label = t("top.language", { name: UI_LANGS.find((l) => l.id === lang)!.name });
+  const current = UI_LANGS.find((l) => l.id === lang)!;
+  const label = t("top.language", { name: current.name });
 
   useEffect(() => {
     if (!open) return;
@@ -60,13 +61,23 @@ export default function LanguageMenu() {
         aria-label={label}
         title={label}
         onClick={() => setOpen(!open)}
-        className="gel gel-navy flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold uppercase"
+        className={field ? "aero-field flex items-center gap-2 font-bold" : "gel gel-navy flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold uppercase"}
       >
-        <Globe size={13} aria-hidden />
-        {lang}
+        {field ? (
+          <>
+            {current.name}
+            <span aria-hidden className="text-base leading-none">{current.flag}</span>
+            <ChevronDown size={14} aria-hidden />
+          </>
+        ) : (
+          <>
+            <Globe size={13} aria-hidden />
+            {lang}
+          </>
+        )}
       </button>
       {open && (
-        <div role="menu" aria-label={t("settings.language")} className="aero-window absolute end-0 top-full mt-1.5 w-max min-w-44 p-1!">
+        <div role="menu" aria-label={t("settings.language")} className={`aero-window absolute ${field ? "start-0" : "end-0"} top-full mt-1.5 w-max min-w-44 p-1!`}>
           <div
             className="aero-body flex flex-col overflow-y-auto py-1"
             // Pencerenin altına kadar; gerisi kayar.
@@ -74,7 +85,7 @@ export default function LanguageMenu() {
               if (el) el.style.maxHeight = `${window.innerHeight - el.getBoundingClientRect().top - 12}px`;
             }}
           >
-            {UI_LANGS.map(({ id, name, tag }) => (
+            {UI_LANGS.map(({ id, name, flag, tag }) => (
               <button
                 key={id}
                 type="button"
@@ -87,6 +98,7 @@ export default function LanguageMenu() {
               >
                 <Check size={14} aria-hidden className={id === lang ? "" : "invisible"} />
                 {name}
+                <span aria-hidden className="ms-auto ps-3 text-base leading-none">{flag}</span>
               </button>
             ))}
           </div>

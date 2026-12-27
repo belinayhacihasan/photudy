@@ -1,9 +1,10 @@
 import { translateMessage } from "../lib/errors";
-import { UI_LANGS, useI18n, type Key, type Params, type UiLang } from "../lib/i18n";
+import { useI18n, type Key, type Params } from "../lib/i18n";
 import { DatabaseBackup, Palette, Timer } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import AeroButton from "../components/aero/AeroButton";
 import AeroWindow from "../components/aero/AeroWindow";
+import LanguageMenu from "../components/LanguageMenu";
 import { load, saveSettings, useTimer } from "../components/pomodoro/timer";
 import { AUTO_TTS_KEY, ipc, isDesktop, type AppPaths, type Health, type ReminderStatus } from "../lib/ipc";
 import { version } from "../../package.json";
@@ -25,7 +26,7 @@ type Notice = { key?: Key; params?: Params; error?: string; missing?: number };
 let exporting: Promise<Notice> | null = null;
 
 export default function SettingsView({ theme, onChooseTheme, bubble, onChooseBubble }: Props) {
-  const { t, lang, setLang } = useI18n();
+  const { t } = useI18n();
   const { settings, startedAt } = useTimer();
   const studying = startedAt !== null;
   const [autoTts, setAutoTts] = useState(false);
@@ -109,7 +110,7 @@ export default function SettingsView({ theme, onChooseTheme, bubble, onChooseBub
     <div className="mx-auto grid max-w-5xl items-start gap-5 min-[860px]:grid-cols-2">
       <h1 className="sr-only">{t("nav.settings")}</h1>
       <div className="space-y-5">
-        <AeroWindow title={t("settings.appearance")} icon={<Palette size={15} aria-hidden />} bodyClassName="flex flex-wrap gap-2 p-4">
+        <AeroWindow title={t("settings.appearance")} icon={<Palette size={15} aria-hidden />} className="relative z-10" bodyClassName="flex flex-wrap gap-2 p-4">
           {(["light", "dark"] as const).map((mode) => (
             <AeroButton key={mode} variant={theme === mode ? "blue" : "white"} aria-pressed={theme === mode} onClick={() => onChooseTheme(mode)}>
               {t(`settings.${mode}`)}
@@ -119,16 +120,10 @@ export default function SettingsView({ theme, onChooseTheme, bubble, onChooseBub
             <input type="checkbox" checked={bubble} onChange={(e) => onChooseBubble(e.target.checked)} />
             {t("settings.bubble")}
           </label>
-          <label className="flex w-full flex-wrap items-center gap-2 text-sm font-bold">
+          <div className="flex w-full flex-wrap items-center gap-2 text-sm font-bold">
             {t("settings.language")}
-            <select className="aero-field" value={lang} onChange={(e) => setLang(e.target.value as UiLang)}>
-              {UI_LANGS.map(({ id, name, tag }) => (
-                <option key={id} value={id} lang={tag}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
+            <LanguageMenu field />
+          </div>
         </AeroWindow>
 
         <AeroWindow title={t("settings.study")} icon={<Timer size={15} aria-hidden />} bodyClassName="space-y-3 p-4">
