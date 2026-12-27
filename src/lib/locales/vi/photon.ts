@@ -4,7 +4,7 @@ export const photon: Photon = {
   "tactics": {
     "feynman": {
       "title": "Kỹ thuật Feynman",
-      "why": "Chỗ nào bạn không giải thích được là chỗ bạn chưa hiểu. Lời lẽ đơn giản sẽ lộ ngay các lỗ hổng.",
+      "why": "Chỗ nào bạn không giải thích được là chỗ bạn chưa hiểu. Lời lẽ đơn giản sẽ làm lộ ngay các lỗ hổng.",
       "steps": [
         "Viết tên chủ đề lên đầu một tờ giấy trắng.",
         "Giải thích bằng câu đơn giản cho một người không biết gì về nó (một chú chim cánh cụt chẳng hạn).",
@@ -69,49 +69,49 @@ export const photon: Photon = {
     "plate": {
       "title": "Chiếc đĩa xoay",
       "fact": "Ở căng tin Cornell, chiếc đĩa bị tung lên vừa chao vừa xoay đã lọt vào mắt Feynman; ông tính toán nó chỉ cho vui. Sau này ông kể rằng chính trò nghịch ấy đã giúp ông hứng thú nghiên cứu trở lại.",
-      "penguin": "Tôi cũng thử chụp cái đĩa. Hóa ra không thể tóm mô men động lượng bằng cánh.",
+      "penguin": "Mình cũng thử bắt cái đĩa. Hóa ra không thể tóm mô men động lượng bằng cánh.",
       "lesson": "Khi bí, hãy nghịch một góc nhỏ của chủ đề làm bạn tò mò."
     },
     "notebook": {
       "title": "Cuốn sổ những điều chưa biết",
       "fact": "Khi là sinh viên ở Princeton, Feynman đặt tên một cuốn sổ là “sổ những điều tôi không biết” rồi tháo từng lỗ hổng ra và ráp lại từng mảnh.",
-      "penguin": "Mục đầu tiên trong sổ của tôi là “bay”. Vẫn là bài toán mở.",
+      "penguin": "Mục đầu tiên trong sổ của mình là “bay”. Vẫn là bài toán mở.",
       "lesson": "Danh sách những điều chưa biết không đáng xấu hổ, đó là bản đồ học tập của bạn."
     },
     "oring": {
       "title": "Một cốc nước đá",
       "fact": "Trong cuộc điều tra vụ Challenger năm 1986, Feynman nhúng một mẩu cao su vòng đệm O vào nước đá và cho mọi người thấy nó mất tính đàn hồi khi lạnh.",
-      "penguin": "Tôi làm cố vấn về nước đá: tôi xung phong bằng cách nhảy vào đó.",
+      "penguin": "Mình làm cố vấn về nước đá: xung phong bằng cách nhảy luôn vào đó.",
       "lesson": "Kiểm tra một khẳng định phức tạp bằng thí nghiệm đơn giản nhất hoặc một ví dụ duy nhất."
     },
     "seminar": {
       "title": "Buổi báo cáo đầu tiên",
       "fact": "Khi chàng trai trẻ Feynman báo cáo lần đầu, Einstein và Pauli đều có mặt trong phòng. Ông rất run; nhưng khi đã đắm vào các phương trình thì hết run.",
-      "penguin": "Tôi mang cá cho hàng ghế đầu. Suốt buổi không ai ăn, trừ tôi.",
+      "penguin": "Mình mang một con cá lên hàng ghế đầu. Suốt buổi không ai ăn, trừ mình.",
       "lesson": "Khi thuyết trình hay đi thi, hãy chuyển sự chú ý từ bản thân sang bài toán."
     },
     "compass": {
       "title": "Chiếc la bàn",
       "fact": "Einstein không bao giờ quên chiếc la bàn ông thấy khi còn bé: cây kim tự tìm được hướng mà chẳng có gì chạm vào. Hẳn phải có một trật tự ẩn đằng sau.",
-      "penguin": "Tôi cũng tặng ông một chiếc la bàn. Khi nó chỉ về Nam Cực, tôi xúc động vô cùng.",
+      "penguin": "Mình cũng tặng ông ấy một chiếc la bàn. Khi nó chỉ về Nam Cực, mình xúc động vô cùng.",
       "lesson": "Mở đầu bài học bằng một câu “vì sao lại thế?”; tò mò là nhiên liệu tốt."
     },
     "patent": {
       "title": "Phòng cấp bằng sáng chế",
       "fact": "Năm 1905, trong khi làm việc toàn thời gian ở phòng cấp bằng sáng chế tại Bern, Einstein công bố các bài báo về hiệu ứng quang điện, chuyển động Brown và thuyết tương đối hẹp.",
-      "penguin": "Đọc bài quang điện làm tôi tự hào: E = hν. Tôi bảo mọi người họ của tôi từ đó mà ra.",
+      "penguin": "Đọc bài báo quang điện, mình tự hào lắm: E = hν. Mình vẫn bảo mọi người rằng họ của mình từ đó mà ra.",
       "lesson": "Ít thời gian không phải là không có thời gian; những khối nhỏ đều đặn cộng lại thành việc lớn."
     },
     "violin": {
       "title": "Lina",
       "fact": "Einstein gọi cây vĩ cầm của mình là “Lina”; ông tìm đến âm nhạc khi suy nghĩ và nghỉ ngơi.",
-      "penguin": "Tôi thử đệm theo ông. Về âm học thì khó quên, về âm nhạc thì còn phải bàn.",
+      "penguin": "Mình thử đệm đàn cho ông ấy. Về âm học thì khó quên, về âm nhạc thì còn phải bàn.",
       "lesson": "Nghỉ ngơi là một phần của công việc: giao cho đầu óc việc khác, đôi khi lời giải tự đến trong lúc đó."
     },
     "thought": {
       "title": "Đuổi theo một tia sáng",
       "fact": "Thời thiếu niên, Einstein tự hỏi mình sẽ thấy gì nếu chạy song song với một tia sáng. Nhiều năm sau, câu hỏi ấy trở thành một trong những con đường dẫn tới thuyết tương đối hẹp.",
-      "penguin": "Tôi xung phong chạy. Với dáng đi lạch bạch thì không tới gần c được; khối lượng của tôi không cho phép.",
+      "penguin": "Mình xung phong chạy. Với dáng đi lạch bạch thì không tới gần c được; khối lượng của mình không cho phép.",
       "lesson": "Dựng cảnh trong đầu trước khi viết công thức; trực giác về sau sẽ thành phương trình."
     }
   },
@@ -195,13 +195,13 @@ export const photon: Photon = {
         },
         {
           "action": "Chỉ vào tờ lịch.",
-          "text": "Mỗi ngày còn lại có một ngân sách riêng. Tiêu sạch trong hôm nay là vi phạm bảo toàn năng lượng.",
+          "text": "Mỗi ngày còn lại có một ngân sách riêng. Tiêu sạch trong hôm nay là vi phạm định luật bảo toàn năng lượng.",
           "micro": "Chia các chủ đề thi vào 3 hộp: đã biết, chưa chắc, chưa biết."
         }
       ]
     },
     "unfocused": {
-      "label": "Mình không tập trung được",
+      "label": "Khó tập trung quá",
       "replies": [
         {
           "action": "Thổi bụi trên thấu kính.",
@@ -210,12 +210,12 @@ export const photon: Photon = {
         },
         {
           "action": "Lấy cánh quét mặt bàn.",
-          "text": "Mỗi kích thích là một phép đo làm sụp hàm sóng. Ta giảm số phép đo lại.",
+          "text": "Mỗi kích thích là một phép đo làm suy sụp hàm sóng. Ta giảm số phép đo lại.",
           "micro": "Ghi điều làm bạn xao nhãng vào mẩu giấy “để sau”, rồi nhìn đúng một câu hỏi."
         },
         {
           "action": "Lặng lẽ chỉ vào đồng hồ.",
-          "text": "Mất tập trung không phải lỗi. Nhận ra và quay lại chính là bài tập.",
+          "text": "Mất tập trung không phải lỗi. Nhận ra và quay lại chính là luyện tập.",
           "micro": "Đọc một đoạn trong 2 phút, vừa đọc vừa dò theo bằng ngón tay."
         }
       ]
@@ -232,12 +232,12 @@ export const photon: Photon = {
       {
         "stage": "Đại học (B.Sc.)",
         "place": "ETH Zürich — Vật lý lý thuyết và Toán học",
-        "story": "Chú trượt bằng bụng dọc các hành lang xưa của Einstein. Bài báo đầu tay viết về nhiệt động lực học của sông băng."
+        "story": "Ông trượt bằng bụng dọc các hành lang xưa của Einstein. Bài báo đầu tay viết về nhiệt động lực học của sông băng."
       },
       {
         "stage": "Tiến sĩ (Ph.D.)",
         "place": "Caltech (Viện Công nghệ California) — Điện động lực học lượng tử (QED) & Động lực học động lượng photon",
-        "story": "Luận án: “Bước nhảy lượng tử lớn với đôi cánh nhỏ: bàn về entropy học tập”."
+        "story": "Luận án: “Bước nhảy lượng tử lớn với đôi cánh nhỏ: bàn về entropy của việc học”."
       },
       {
         "stage": "Hiện nay",

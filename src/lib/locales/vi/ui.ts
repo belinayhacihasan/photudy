@@ -30,7 +30,7 @@ export const ui: Ui = {
     "settings": "Cài đặt"
   },
   "top": {
-    "offline": "100% NGOẠI TUYẾN • SẴN SÀNG",
+    "offline": "100% OFFLINE • SẴN SÀNG",
     "status": "Trạng thái hệ thống",
     "toLight": "Chuyển sang giao diện Aero Ngày",
     "toDark": "Chuyển sang giao diện Aero Đêm",
@@ -40,7 +40,7 @@ export const ui: Ui = {
     "appearance": "giao diện & ngôn ngữ",
     "light": "Aero Ngày",
     "dark": "Aero Đêm",
-    "bubble": "Bong bóng Dr. Photon ở góc",
+    "bubble": "Bong bóng thoại Dr. Photon ở góc",
     "language": "Ngôn ngữ giao diện",
     "study": "tùy chọn học tập",
     "durations": "Thời lượng Pomodoro (phút)",
@@ -225,7 +225,7 @@ export const ui: Ui = {
     "marks": "Tô sáng & ghi chú",
     "noMarks": "Chọn chữ để tô sáng, hoặc nhấn N để thêm ghi chú.",
     "areaMark": "Vùng đã tô sáng",
-    "highlightItem": "tô sáng",
+    "highlightItem": "phần tô sáng",
     "noteItem": "ghi chú"
   },
   "notes": {
@@ -267,9 +267,9 @@ export const ui: Ui = {
     "underline": "Gạch chân",
     "highlightIcon": "Tô",
     "highlight": "Tô sáng",
-    "bulletIcon": "• D.sách",
+    "bulletIcon": "• Mục",
     "bullet": "Danh sách dấu đầu dòng",
-    "orderedIcon": "1. D.sách",
+    "orderedIcon": "1. Mục",
     "ordered": "Danh sách đánh số",
     "quote": "Trích dẫn",
     "code": "Khối mã",
@@ -307,7 +307,7 @@ export const ui: Ui = {
     "ttsSettings": "🔊 Cài đặt giọng đọc & TTS",
     "unlimited": "Không giới hạn ngày • Học thoải mái",
     "noDecks": "Chưa có bộ thẻ nào. Hãy tạo bộ đầu tiên.",
-    "counts": "{due} đến hạn · {fresh} mới · {total} tổng",
+    "counts": "{due} đến hạn · {fresh} mới · tổng {total}",
     "study": "Học",
     "free": "Ôn tự do",
     "cards": "Thẻ",
@@ -429,7 +429,7 @@ export const ui: Ui = {
     "startLegend": "Cách bật Chế độ tập trung",
     "auto": "Tự động bật cùng mỗi Pomodoro",
     "recommended": "Nên dùng",
-    "manual": "Tôi sẽ tự bật trong phiên học",
+    "manual": "Mình sẽ tự bật trong phiên học",
     "sessionOnly": "Chỉ bật được Chế độ tập trung trong phiên học Pomodoro.",
     "summary": "Bị chặn khi tập trung: {list}",
     "dnd": "Tắt tiếng thông báo (DND)",
@@ -451,13 +451,13 @@ export const ui: Ui = {
     "startNow": "Bật Chế độ tập trung",
     "restore": "Khôi phục cài đặt",
     "hintTitle": "Mẹo cho trình duyệt",
-    "hint": "Firefox và các trình duyệt nhân Chromium không cần cài đặt thủ công (hãy để Firefox ở mặc định “Use system proxy settings”). Với trang https bị chặn, trình duyệt sẽ hiện trang “proxy refused the connection” của chính nó — điều này là bình thường. Nếu dùng proxy thủ công hoặc trình duyệt Flatpak: trỏ tới 127.0.0.1:{port}. Các tab đang mở có thể vẫn giữ kết nối cũ; hãy khởi động lại trình duyệt nếu trang vẫn tải được."
+    "hint": "Firefox và các trình duyệt nhân Chromium không cần cài đặt thủ công (hãy để Firefox ở mặc định “Dùng các thiết lập proxy của hệ thống”). Với trang https bị chặn, trình duyệt sẽ hiện trang “máy chủ proxy từ chối kết nối” của chính nó — điều này là bình thường. Nếu dùng proxy thủ công hoặc trình duyệt Flatpak: trỏ tới 127.0.0.1:{port}. Các tab đang mở có thể vẫn giữ kết nối cũ; hãy khởi động lại trình duyệt nếu trang vẫn tải được."
   },
   "rules": {
     "title": "quy tắc trang web & ứng dụng",
     "sites": "Trang web",
     "apps": "Ứng dụng",
-    "explain": "Nếu có ít nhất một quy tắc “cho phép” đang bật, chỉ những mục được cho phép mới dùng tự do; nếu không, chỉ các quy tắc “chặn” được áp dụng.",
+    "explain": "Nếu có ít nhất một quy tắc “cho phép” đang bật, chỉ những mục được cho phép mới dùng được; nếu không, chỉ các quy tắc “chặn” được áp dụng.",
     "domain": "Tên miền",
     "appName": "Tên ứng dụng",
     "domainPh": "khoa-hoc-cua-toi.edu.vn",
@@ -506,7 +506,7 @@ export const ui: Ui = {
   "links": {
     "title": "liên kết của trường",
     "obs": "Cổng sinh viên",
-    "mail": "Thư điện tử trường",
+    "mail": "Email trường",
     "lms": "LMS",
     "other": "Khác",
     "add": "+ Thêm liên kết",
@@ -540,20 +540,20 @@ export const ui: Ui = {
     "you": "Bạn: ",
     "earlier": "Xem tin nhắn cũ hơn",
     "saveFailed": "Không lưu được cuộc trò chuyện: {error}",
-    "askReport": "Nhận xét ngày hôm nay của mình",
+    "askReport": "Hôm nay mình thế nào?",
     "askTactic": "Cho mình một chiến thuật",
     "askStory": "Kể chuyện Feynman / Einstein",
-    "askStuck": "Mình đang bí / xuống tinh thần",
+    "askStuck": "Đang bí / xuống tinh thần",
     "doneMsg": "Mình làm xong việc 2 phút rồi!",
     "doneAction": "Vỗ cả hai cánh tán thưởng.",
     "doneText": "Đã thắng ma sát nghỉ! Động lượng {score}%. Muốn thì cứ làm tiếp — không thì thế này vẫn tính là một chiến thắng.",
     "stuckAction": "Vỗ nhẹ lên kệ sách bên cạnh.",
-    "stuckText": "Kể tôi nghe nào. Chọn cảm giác của bạn trong phần công cụ: {moods}.",
+    "stuckText": "Kể mình nghe nào. Chọn cảm giác của bạn trong phần công cụ: {moods}.",
     "tacticAction": "Viết một đề mục lên bảng bằng chữ in hoa.",
     "tacticText": "{title}: {why} Bước đầu tiên: {step}",
     "storyAction": "Mắt nheo lại hơn nữa; ông nghiêng người về phía ghế của bạn.",
     "storyAside": "Khẽ nói thêm.",
-    "storyLesson": "{penguin} (Đoạn này là tôi tự kể đấy.) Bài học: {lesson}",
+    "storyLesson": "{penguin} (Đoạn này là chuyện của riêng mình đấy.) Bài học: {lesson}",
     "moodText": "{text} Việc siêu nhỏ: {micro}"
   },
   "tools": {
@@ -570,7 +570,7 @@ export const ui: Ui = {
     "lesson": "Bài học: {lesson}"
   },
   "bubble": {
-    "label": "Bong bóng Dr. Photon",
+    "label": "Bong bóng thoại Dr. Photon",
     "go": "Đến chỗ Dr. Photon",
     "hide": "Ẩn bong bóng",
     "hideTitle": "Ẩn (bật lại trong Cài đặt)"
@@ -611,7 +611,7 @@ export const ui: Ui = {
     "focusAction": "Tung một nhúm pháo giấy photon.",
     "focusToday": "Hôm nay bạn đã tập trung {n} phút (số phiên trọn vẹn: {sessions}). Đó là công sức thật, thật như E = hν!",
     "focusWeek": "{n} phút tập trung trong 7 ngày qua. Photon đầu tiên của hôm nay vẫn đang trên đường; chỉ một phiên 25 phút là đủ.",
-    "focusNone": "Tôi chưa thấy phiên tập trung nào, không sao cả. Phép đo đầu tiên bao giờ cũng dạy ta nhiều nhất.",
+    "focusNone": "Mình chưa thấy phiên tập trung nào, không sao cả. Phép đo đầu tiên bao giờ cũng dạy ta nhiều nhất.",
     "cardAction": "Dùng mỏ hích nhẹ bộ thẻ.",
     "cardsDue": "{n} thẻ đang chờ ôn. Đường cong quên lãng kiên nhẫn, nhưng không phải mãi mãi; hãy bắt đầu với 5 thẻ.",
     "cardsDone": "Hôm nay bạn đã học {n} thẻ. Hồi hải mã của bạn gửi lời cảm ơn.",
@@ -622,14 +622,14 @@ export const ui: Ui = {
     "helloNoon": "Chào buổi chiều",
     "helloEvening": "Chào buổi tối",
     "waveAction": "Vẫy vẫy đôi mái chèo.",
-    "intro": "{hello}! Tôi là Dr. Pengino Po Photon: tiến sĩ vật lý lý thuyết kiêm chim cánh cụt.",
-    "introNamed": "{hello}, {name}! Tôi là Dr. Pengino Po Photon: tiến sĩ vật lý lý thuyết kiêm chim cánh cụt.",
+    "intro": "{hello}! Mình là Dr. Pengino Po Photon: tiến sĩ vật lý lý thuyết kiêm chim cánh cụt.",
+    "introNamed": "{hello}, {name}! Mình là Dr. Pengino Po Photon: tiến sĩ vật lý lý thuyết kiêm chim cánh cụt.",
     "lateHeadline": "Khuya rồi; ngủ cũng là một phần của việc học. 🌙",
     "headEvent": "“{title}” {when}. Làm một bước nhỏ nhé?",
     "headTask": "“{title}” {pct}%: ma sát trượt là phần dễ.",
     "headCards": "{n} thẻ đang chờ ôn.",
     "headFocus": "{n} phút tập trung! Bạn y như một photon.",
-    "headIdle": "Tôi đây. Sẵn sàng cho photon đầu tiên thì cứ nói."
+    "headIdle": "Mình đây. Sẵn sàng cho photon đầu tiên thì cứ nói."
   },
   "native": {
     "remind9": "Dr. Photon: việc hôm nay",

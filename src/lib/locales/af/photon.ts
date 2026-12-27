@@ -29,7 +29,7 @@ export const photon: Photon = {
         "Hou kaarte klein: een kaart, een feit.",
         "Probeer regtig die antwoord sê voordat jy kyk.",
         "Gradeer eerlik: as jy dit nie kon onthou nie, is “Weer” nie 'n mislukking nie, dis data.",
-        "Probeer elke dag die verskuldigde kaarte klaarkry; kort en gereeld klop lank en selde."
+        "Probeer elke dag al die kaarte hersien wat wag; kort en gereeld klop lank en selde."
       ]
     },
     "math": {
@@ -76,7 +76,7 @@ export const photon: Photon = {
       "title": "Die notaboek van dinge wat ek nie weet nie",
       "fact": "As student aan Princeton het Feynman 'n notaboek “notaboek van dinge waarvan ek niks weet nie” genoem en sy gapings stuk vir stuk uitmekaargehaal en weer opgebou.",
       "penguin": "Die eerste inskrywing in myne was “vlieg”. Steeds 'n onopgeloste probleem.",
-      "lesson": "'n Lys van wat jy nie weet nie is niks om oor skaam te wees nie; dis jou studiekaart."
+      "lesson": "'n Lys van wat jy nie weet nie is niks om oor skaam te wees nie; dis die landkaart vir jou studie."
     },
     "oring": {
       "title": "'n Glas yswater",
@@ -106,7 +106,7 @@ export const photon: Photon = {
       "title": "Lina",
       "fact": "Einstein het sy viool “Lina” genoem; hy het hom na musiek gewend wanneer hy gedink en gerus het.",
       "penguin": "Ek het hom probeer begelei. Akoesties onvergeetlik, musikaal debatteerbaar.",
-      "lesson": "'n Breek is deel van die werk: gee jou brein 'n ander taak, dan kom die oplossing soms intussen."
+      "lesson": "'n Pouse is deel van die werk: gee jou brein 'n ander taak, dan kom die oplossing soms intussen."
     },
     "thought": {
       "title": "Agter 'n ligstraal aan",
@@ -134,7 +134,7 @@ export const photon: Photon = {
           "micro": "Maak jou oë 2 minute lank toe en haal stadig asem; draai dan een flitskaart om."
         },
         {
-          "action": "Skink koue vistee uit sy fles.",
+          "action": "Skink koue vistee uit sy termosfles.",
           "text": "Selfs Feynman het soms net na borde gekyk. Ligte werk is steeds werk.",
           "micro": "Staan op, maak die venster oop en skryf môre se eerste vraag op 'n stukkie papier."
         }
@@ -175,7 +175,7 @@ export const photon: Photon = {
         },
         {
           "action": "Glimlag met vernoude oë.",
-          "text": "Jou toekomstige self gaan met dieselfde pikkewyn praat. Los 'n klein geskenkie vir daardie een.",
+          "text": "Die jy van môre gaan met dieselfde pikkewyn praat. Los solank vir môre se jy 'n klein geskenkie.",
           "micro": "Skryf die titel en eerste drie punte van jou huiswerk neer; jy hoef dit nie op te los nie."
         }
       ]
@@ -195,13 +195,13 @@ export const photon: Photon = {
         },
         {
           "action": "Wys na die kalender.",
-          "text": "Elke oorblywende dag het 'n begroting. Om alles vandag te bestee, verbreek die behoud van energie.",
+          "text": "Elke oorblywende dag het 'n begroting. Om alles vandag te bestee, druis in teen die wet van behoud van energie.",
           "micro": "Sorteer die eksamenonderwerpe in 3 bakkies: weet dit, onseker, weet nie."
         }
       ]
     },
     "unfocused": {
-      "label": "Ek kan nie konsentreer nie",
+      "label": "Ek kan nie fokus nie",
       "replies": [
         {
           "action": "Blaas die stof van die lens af.",

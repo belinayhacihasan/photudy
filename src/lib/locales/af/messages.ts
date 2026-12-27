@@ -95,14 +95,14 @@ export const messages: Messages = {
   "backupZipCorrupt": "Ongeldige rugsteunlêer: zip is beskadig",
   "backupFileCorrupt": "Ongeldige rugsteunlêer: 'n lêer daarin is beskadig",
   "backupEntry": "Ongeldige rugsteunlêer: inskrywing nie toegelaat nie: {1}",
-  "backupRollback": "{1}; om die herstel te ontdoen het ook misluk ({2}), jou vorige data is in: {3}",
+  "backupRollback": "{1}; om die herstel ongedaan te maak het ook misluk ({2}), jou vorige data is in: {3}",
   "backupInvalid": "Ongeldige rugsteunlêer: {1}",
   "backupNewer": "Hierdie rugsteun kom van 'n nuwer Photudy-weergawe; werk eers die toep by",
   "backupError": "Rugsteunfout: {1}",
   "invalidDataPath": "Ongeldige datapad",
   "simulation": "simulasie",
   "linkPortal": "Studenteportaal (wysig adres)",
-  "linkMail": "Universiteitspos (wysig adres)",
+  "linkMail": "Universiteits-e-pos (wysig adres)",
   "linkLms": "LMS / kursusstelsel (wysig adres)",
   "linkLibrary": "Biblioteek (wysig adres)"
 };

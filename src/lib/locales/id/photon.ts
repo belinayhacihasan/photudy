@@ -278,7 +278,7 @@ export const photon: Photon = {
     "interests": [
       "Momentum foton",
       "Pengelolaan entropi",
-      "Menerowong menembus penghalang penundaan",
+      "Efek terowongan melewati penghalang penundaan",
       "Biskuit ikan",
       "Teh panas di cuaca dingin"
     ],

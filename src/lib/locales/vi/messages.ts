@@ -102,7 +102,7 @@ export const messages: Messages = {
   "invalidDataPath": "Đường dẫn dữ liệu không hợp lệ",
   "simulation": "mô phỏng",
   "linkPortal": "Cổng sinh viên (sửa địa chỉ)",
-  "linkMail": "Thư điện tử trường (sửa địa chỉ)",
+  "linkMail": "Email trường (sửa địa chỉ)",
   "linkLms": "LMS / hệ thống môn học (sửa địa chỉ)",
   "linkLibrary": "Thư viện (sửa địa chỉ)"
 };

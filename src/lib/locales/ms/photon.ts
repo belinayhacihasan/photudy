@@ -4,11 +4,11 @@ export const photon: Photon = {
   "tactics": {
     "feynman": {
       "title": "Teknik Feynman",
-      "why": "Bahagian yang anda tidak dapat terangkan ialah bahagian yang anda belum faham. Bahasa mudah terus mendedahkan jurangnya.",
+      "why": "Bahagian yang awak tidak dapat terangkan ialah bahagian yang awak belum faham. Bahasa mudah terus mendedahkan jurangnya.",
       "steps": [
         "Tulis nama topik di bahagian atas sehelai kertas kosong.",
         "Terangkan dengan ayat mudah kepada seseorang yang langsung tidak tahu tentangnya (seekor penguin, misalnya).",
-        "Tandakan tempat anda tersekat atau berselindung di sebalik istilah teknikal.",
+        "Tandakan tempat awak tersekat atau berselindung di sebalik istilah teknikal.",
         "Kaji bahagian itu sahaja daripada sumber, kemudian terangkan semula dari awal dengan lebih ringkas."
       ]
     },
@@ -17,18 +17,18 @@ export const photon: Photon = {
       "why": "Membaca semula terasa biasa; cuba mengingat dengan buku tertutup itulah yang menguatkan ingatan.",
       "steps": [
         "Baca satu bahagian, kemudian tutup buku.",
-        "Tulis atau sebut dengan kuat apa yang anda ingat tanpa melihat.",
+        "Tulis atau sebut dengan kuat apa yang awak ingat tanpa melihat.",
         "Buka buku dan isikan jurangnya dengan warna lain.",
         "Jadikan jurang itu 3 soalan; jawab soalan itu dahulu esok."
       ]
     },
     "fsrs": {
       "title": "Sains Ulangan Berjarak FSRS",
-      "why": "Keluk lupa menurun dengan masa. FSRS menjejaki kesukaran dan kestabilan setiap kad, lalu menjadualkan ulang kaji hampir dengan saat anda akan terlupa.",
+      "why": "Keluk lupa menurun dengan masa. FSRS menjejaki kesukaran dan kestabilan setiap kad, lalu menjadualkan ulang kaji hampir dengan saat awak akan terlupa.",
       "steps": [
         "Pastikan kad kecil: satu kad, satu fakta.",
         "Benar-benar cuba sebut jawapannya sebelum melihat.",
-        "Nilai dengan jujur: jika anda tidak dapat mengingatnya, “Ulang” bukan kegagalan, itu data.",
+        "Nilai dengan jujur: jika awak tidak dapat mengingatnya, “Ulang” bukan kegagalan, itu data.",
         "Cuba habiskan kad yang perlu diulang setiap hari; singkat dan kerap lebih baik daripada lama dan jarang."
       ]
     },
@@ -47,11 +47,11 @@ export const photon: Photon = {
       "title": "Kawalan Entropi Minggu Peperiksaan",
       "why": "Minggu tanpa rancangan akan runtuh dengan sendirinya. Mengekalkan keteraturan memerlukan usaha kecil tetapi berterusan.",
       "steps": [
-        "Masukkan peperiksaan ke dalam kalendar; susun mengikut tarikh terdekat dan kelemahan anda.",
+        "Masukkan peperiksaan ke dalam kalendar; susun mengikut tarikh terdekat dan kelemahan awak.",
         "Tetapkan paling banyak 3 matlamat utama sehari.",
         "Selang-selikan topik dan jawab kertas peperiksaan lepas dengan had masa.",
-        "Jangan kurangkan tidur: ingatan diperkukuh semasa anda tidur.",
-        "Jangan mulakan topik baharu pada malam terakhir; semak senarai kesilapan anda."
+        "Jangan kurangkan tidur: ingatan diperkukuh semasa awak tidur.",
+        "Jangan mulakan topik baharu pada malam terakhir; semak senarai kesilapan awak."
       ]
     },
     "friction": {
@@ -60,7 +60,7 @@ export const photon: Photon = {
       "steps": [
         "Pilih langkah pertama 2 minit sahaja: buka halaman, tulis tajuk, baca satu soalan.",
         "Tetapkan pemasa 2 minit dan buat itu sahaja.",
-        "Apabila masa tamat, anda bebas untuk berhenti.",
+        "Apabila masa tamat, awak bebas untuk berhenti.",
         "Jika mahu teruskan, mulakan Pomodoro 25 minit."
       ]
     }
@@ -68,15 +68,15 @@ export const photon: Photon = {
   "anecdotes": {
     "plate": {
       "title": "Pinggan yang berpusing",
-      "fact": "Di kafeteria Cornell, goyangan dan pusingan pinggan yang dilambung ke udara menarik perhatian Feynman; dia menghitungnya hanya untuk suka-suka. Kemudian dia berkata bahawa permainan itulah yang mengembalikan semangatnya untuk menyelidik.",
+      "fact": "Di kafeteria Cornell, goyangan dan pusingan pinggan yang dilambung ke udara menarik perhatian Feynman; dia mengiranya hanya untuk suka-suka. Kemudian dia berkata bahawa permainan itulah yang mengembalikan semangatnya untuk menyelidik.",
       "penguin": "Saya pun cuba tangkap pinggan itu. Rupa-rupanya momentum sudut tidak boleh dipegang dengan sirip.",
-      "lesson": "Apabila buntu, bermainlah dengan sudut kecil topik itu yang membuat anda ingin tahu."
+      "lesson": "Apabila buntu, bermainlah dengan sudut kecil topik itu yang membuat awak ingin tahu."
     },
     "notebook": {
       "title": "Buku nota perkara yang saya tidak tahu",
       "fact": "Semasa menuntut di Princeton, Feynman menamakan sebuah buku nota “buku nota perkara yang saya tidak tahu”, lalu membongkar jurang ilmunya dan membinanya semula sedikit demi sedikit.",
       "penguin": "Catatan pertama dalam buku saya ialah “terbang”. Masih belum selesai.",
-      "lesson": "Senarai perkara yang anda tidak tahu bukan sesuatu yang memalukan, itu peta belajar anda."
+      "lesson": "Senarai perkara yang awak tidak tahu bukan sesuatu yang memalukan, itu peta belajar awak."
     },
     "oring": {
       "title": "Segelas air ais",
@@ -106,7 +106,7 @@ export const photon: Photon = {
       "title": "Lina",
       "fact": "Einstein memanggil biolanya “Lina”; dia beralih kepada muzik ketika berfikir dan berehat.",
       "penguin": "Saya cuba mengiringinya. Dari segi akustik tidak dapat dilupakan, dari segi muzik boleh diperdebatkan.",
-      "lesson": "Rehat ialah sebahagian daripada kerja: beri minda anda tugas lain dan kadangkala penyelesaiannya muncul sendiri."
+      "lesson": "Rehat ialah sebahagian daripada kerja: beri minda awak tugas lain dan kadangkala penyelesaiannya muncul sendiri."
     },
     "thought": {
       "title": "Mengejar alur cahaya",
@@ -124,7 +124,7 @@ export const photon: Photon = {
       "label": "Saya penat",
       "replies": [
         {
-          "action": "Merebahkan diri di sebelah anda seperti bantal.",
+          "action": "Merebahkan diri di sebelah awak seperti bantal.",
           "text": "Aras tenaga terendah juga aras yang stabil. Hari ini tak perlu tawan puncak, satu kuantum kecil sudah cukup.",
           "micro": "Minum segelas air, kemudian jeling satu halaman sahaja daripada nota semalam."
         },
@@ -150,11 +150,11 @@ export const photon: Photon = {
         },
         {
           "action": "Memadam papan dan melukis satu titik.",
-          "text": "Masalah banyak jasad tiada penyelesaian analitik. Mari ambil dua jasad: anda dan kerja kecil seterusnya.",
+          "text": "Masalah banyak jasad tiada penyelesaian analitik. Mari ambil dua jasad: awak dan kerja kecil seterusnya.",
           "micro": "Pilih kerja yang paling pendek dan buka fail atau halamannya sahaja."
         },
         {
-          "action": "Perlahan-lahan duduk di sebelah anda.",
+          "action": "Perlahan-lahan duduk di sebelah awak.",
           "text": "Apabila sistem tidak seimbang, kita capai keseimbangan terma dahulu. Tak perlu tergesa-gesa.",
           "micro": "Tarik nafas 4 saat, hembus 6 saat; ulang 6 kali. Kemudian baca satu tajuk."
         }
@@ -164,19 +164,19 @@ export const photon: Photon = {
       "label": "Saya bertangguh",
       "replies": [
         {
-          "action": "Menolak kerusi anda perlahan-lahan dengan siripnya.",
+          "action": "Menolak kerusi awak perlahan-lahan dengan siripnya.",
           "text": "Ini bukan malas, ini geseran statik. Bahagian paling sukar ialah milimeter pertama.",
-          "micro": "Buka buku dan baca perenggan pertama sahaja. Selepas itu anda boleh berhenti."
+          "micro": "Buka buku dan baca perenggan pertama sahaja. Selepas itu awak boleh berhenti."
         },
         {
-          "action": "Meletakkan jam randik ke dalam tangan anda.",
-          "text": "Dalam fizik klasik anda tidak boleh menembusi dinding; dalam fizik kuantum ada peluang kecil untuk menerowong. Mari nipiskan dinding itu.",
+          "action": "Meletakkan jam randik ke dalam tangan awak.",
+          "text": "Dalam fizik klasik awak tidak boleh menembusi dinding; dalam fizik kuantum ada peluang kecil untuk menerowong. Mari nipiskan dinding itu.",
           "micro": "Tetapkan pemasa 2 minit dan tulis sahaja apa yang diberi dalam soalan."
         },
         {
-          "action": "Senyum dengan mata sepet.",
-          "text": "Diri anda pada masa depan akan berbual dengan penguin yang sama ini. Tinggalkan dia hadiah kecil.",
-          "micro": "Tulis tajuk dan tiga isi pertama kerja rumah anda; tak perlu selesaikannya."
+          "action": "Tersenyum sambil mengecilkan mata.",
+          "text": "Diri awak pada masa depan akan berbual dengan penguin yang sama ini. Tinggalkan dia hadiah kecil.",
+          "micro": "Tulis tajuk dan tiga isi pertama kerja rumah awak; tak perlu selesaikannya."
         }
       ]
     },
@@ -185,12 +185,12 @@ export const photon: Photon = {
       "replies": [
         {
           "action": "Berdiri tegak di sebelah buku Fizik Kuantum.",
-          "text": "Rasa gementar ialah tenaga yang dimasukkan ke dalam sistem anda. Jika dihalakan kepada soalan, ia melakukan kerja.",
-          "micro": "Tulis 3 perkara yang anda tahu tanpa melihat. Anda ada tempat berpijak."
+          "text": "Rasa gementar ialah tenaga yang dimasukkan ke dalam sistem awak. Jika dihalakan kepada soalan, ia melakukan kerja.",
+          "micro": "Tulis 3 perkara yang awak tahu tanpa melihat. Awak ada tempat berpijak."
         },
         {
-          "action": "Menghulurkan pensel kepada anda.",
-          "text": "Prinsip ketidakpastian nampaknya terpakai pada keputusan peperiksaan juga: anda tak boleh mengukurnya sekarang. Tetapi persediaan anda boleh diukur.",
+          "action": "Menghulurkan pensel kepada awak.",
+          "text": "Prinsip ketidakpastian nampaknya terpakai pada keputusan peperiksaan juga: awak tak boleh mengukurnya sekarang. Tetapi persediaan awak boleh diukur.",
           "micro": "Baca satu soalan lepas sahaja dan tulis langkah pertamanya."
         },
         {
@@ -250,7 +250,7 @@ export const photon: Photon = {
         "who": "Tahun-tahunnya bersama Richard Feynman",
         "story": "Mereka berjiran pejabat di koridor yang sama di Caltech. Pada waktu petang, Richard memukul bongo sementara mereka melukis gambar rajah Feynman pada napkin.",
         "quoteIntro": "Ayat yang mereka uji bersama secara bergurau:",
-        "quote": "Kalau anda tak dapat terangkan sesuatu topik kepada penguin berumur 5 tahun, anda belum betul-betul memahaminya!"
+        "quote": "Kalau awak tak dapat terangkan sesuatu topik kepada penguin berumur 5 tahun, awak belum betul-betul memahaminya!"
       },
       {
         "who": "Persahabatannya dengan Albert Einstein",
@@ -270,7 +270,7 @@ export const photon: Photon = {
       {
         "side": "Di sebelah kanannya",
         "books": [
-          "Ali Nesin — Logik Cadangan",
+          "Ali Nesin — Logik Proposisi",
           "Ali Nesin — Teori Set Naif"
         ]
       }
