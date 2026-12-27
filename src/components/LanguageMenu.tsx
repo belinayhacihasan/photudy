@@ -79,7 +79,7 @@ export default function LanguageMenu({ field = false }: { field?: boolean }) {
       {open && (
         <div role="menu" aria-label={t("settings.language")} className={`aero-window absolute ${field ? "start-0" : "end-0"} top-full mt-1.5 w-max min-w-44 p-1!`}>
           <div
-            className="aero-body flex flex-col overflow-y-auto py-1"
+            className="aero-body flex flex-col overflow-y-auto bg-[#f6fbff]! py-1 dark:bg-[#0c1e38]!"
             // Pencerenin altına kadar; gerisi kayar.
             ref={(el) => {
               if (el) el.style.maxHeight = `${window.innerHeight - el.getBoundingClientRect().top - 12}px`;
