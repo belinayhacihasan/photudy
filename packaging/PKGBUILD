@@ -1,6 +1,6 @@
 # Builds from this local checkout:  cd packaging && makepkg -si
 pkgname=photudy
-pkgver=0.2.1
+pkgver=0.2.2
 pkgrel=1
 pkgdesc="Offline-first study desktop app with Dr. Pengino Po Photon"
 arch=('x86_64')
@@ -9,6 +9,7 @@ depends=('webkit2gtk-4.1' 'gtk3' 'xdg-utils' 'hicolor-icon-theme' 'espeak-ng')
 makedepends=('cargo' 'npm')
 optdepends=('noto-fonts: Arabic, Armenian, Bengali, Devanagari, Hebrew and Thai text'
             'noto-fonts-cjk: Chinese, Japanese and Korean text'
+            'noto-fonts-emoji: country flags and icons'
             'piper-tts: higher quality offline text-to-speech')
 options=('!lto' '!debug')
 
