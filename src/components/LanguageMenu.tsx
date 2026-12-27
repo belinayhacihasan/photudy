@@ -44,10 +44,10 @@ export default function LanguageMenu({ field = false }: { field?: boolean }) {
     } else if (e.key === "Escape") close();
     else if (e.key === "Tab") setOpen(false);
     else if (e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      // Harf: o harfle başlayan bir sonraki dil (aynı harf tekrar basılınca sıradaki).
+      // Harf: adı (satırdaki son parça, önünde bayrak var) o harfle başlayan bir sonraki dil (aynı harf tekrar basılınca sıradaki).
       e.preventDefault();
       const after = [...items.slice(at + 1), ...items.slice(0, at + 1)];
-      after.find((x) => x.textContent!.trim()[0].localeCompare(e.key, "en", { sensitivity: "base" }) === 0)?.focus();
+      after.find((x) => x.lastChild!.textContent![0].localeCompare(e.key, "en", { sensitivity: "base" }) === 0)?.focus();
     }
   };
 
@@ -65,8 +65,8 @@ export default function LanguageMenu({ field = false }: { field?: boolean }) {
       >
         {field ? (
           <>
-            {current.name}
             <span aria-hidden className="text-base leading-none">{current.flag}</span>
+            {current.name}
             <ChevronDown size={14} aria-hidden />
           </>
         ) : (
@@ -97,8 +97,8 @@ export default function LanguageMenu({ field = false }: { field?: boolean }) {
                 className="flex items-center gap-2 px-3 py-1 text-start text-sm font-bold -outline-offset-2! hover:bg-(--stripe) focus:bg-(--stripe) aria-checked:text-(--accent)"
               >
                 <Check size={14} aria-hidden className={id === lang ? "" : "invisible"} />
+                <span aria-hidden className="text-base leading-none">{flag}</span>
                 {name}
-                <span aria-hidden className="ms-auto ps-3 text-base leading-none">{flag}</span>
               </button>
             ))}
           </div>
