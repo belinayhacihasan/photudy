@@ -49,6 +49,7 @@ export const messages: Messages = {
   "modelNoData": "Nem érkezett modelladat",
   "fileNameMissing": "Hiányzik a fájlnév",
   "voiceHint": "A felolvasáshoz telepítsd az espeak-ng csomagot (CachyOS/Arch: sudo pacman -S espeak-ng; Debian/Ubuntu: sudo apt install espeak-ng). Jobb hangért importálj egy Piper .onnx modellt és a hozzá tartozó .onnx.json fájlt a „Hang- és felolvasási beállítások” ablakban.",
+  "voiceUnknownWord": "A(z) „{1}” szó kiejtése ismeretlen. Felolvasható, ha a „Hang- és felolvasási beállítások” ablakban importálsz ehhez a nyelvhez egy Piper .onnx modellt és a hozzá tartozó .onnx.json fájlt.",
   "browserVoiceHint": "A böngészős előnézet csak a böngésző helyi hangjait használja.",
   "invalidDuration": "Érvénytelen időtartam",
   "invalidTimeRange": "Érvénytelen időtartomány",

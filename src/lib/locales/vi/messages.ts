@@ -49,6 +49,7 @@ export const messages: Messages = {
   "modelNoData": "Không nhận được dữ liệu mô hình",
   "fileNameMissing": "Thiếu tên tệp",
   "voiceHint": "Để đọc to, hãy cài gói espeak-ng (CachyOS/Arch: sudo pacman -S espeak-ng; Debian/Ubuntu: sudo apt install espeak-ng). Muốn giọng hay hơn, hãy nhập mô hình Piper .onnx cùng tệp .onnx.json của nó trong Cài đặt giọng đọc & TTS.",
+  "voiceUnknownWord": "Chưa biết cách phát âm “{1}”. Có thể đọc được nếu bạn nhập mô hình Piper .onnx cho ngôn ngữ này cùng tệp .onnx.json của nó trong Cài đặt giọng đọc & TTS.",
   "browserVoiceHint": "Bản xem trước trên trình duyệt chỉ dùng giọng cục bộ của trình duyệt.",
   "invalidDuration": "Thời lượng không hợp lệ",
   "invalidTimeRange": "Khoảng thời gian không hợp lệ",

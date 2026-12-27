@@ -49,6 +49,7 @@ export const messages: Messages = {
   "modelNoData": "মডেলের ডেটা পাওয়া যায়নি",
   "fileNameMissing": "ফাইলের নাম নেই",
   "voiceHint": "পড়ে শোনাতে espeak-ng প্যাকেজ ইনস্টল করুন (CachyOS/Arch: sudo pacman -S espeak-ng; Debian/Ubuntu: sudo apt install espeak-ng)। আরও ভালো কণ্ঠের জন্য “কণ্ঠ ও TTS সেটিংস”-এ একটি Piper .onnx মডেল ও তার .onnx.json ফাইল ইমপোর্ট করুন।",
+  "voiceUnknownWord": "“{1}” শব্দটির উচ্চারণ জানা নেই। “কণ্ঠ ও TTS সেটিংস”-এ এই ভাষার একটি Piper .onnx মডেল ও তার .onnx.json ফাইল ইমপোর্ট করলে এটি পড়ে শোনানো যাবে।",
   "browserVoiceHint": "ব্রাউজার প্রিভিউ শুধু ব্রাউজারের লোকাল কণ্ঠ ব্যবহার করে।",
   "invalidDuration": "অবৈধ সময়কাল",
   "invalidTimeRange": "সময়ের পরিসর অবৈধ",

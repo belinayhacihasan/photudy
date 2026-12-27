@@ -17,6 +17,23 @@ export const LANGUAGES: [code: string, flag: string][] = [
   ["pt-BR", "🇧🇷"],
   ["ru-RU", "🇷🇺"],
   ["sv-SE", "🇸🇪"],
+  ["bn-BD", "🇧🇩"],
+  ["ur-PK", "🇵🇰"],
+  ["id-ID", "🇮🇩"],
+  ["vi-VN", "🇻🇳"],
+  ["ko-KR", "🇰🇷"],
+  ["fa-IR", "🇮🇷"],
+  ["it-IT", "🇮🇹"],
+  ["th-TH", "🇹🇭"],
+  ["pl-PL", "🇵🇱"],
+  ["ms-MY", "🇲🇾"],
+  ["af-ZA", "🇿🇦"],
+  ["ro-RO", "🇷🇴"],
+  ["sr-RS", "🇷🇸"],
+  ["he-IL", "🇮🇱"],
+  ["hu-HU", "🇭🇺"],
+  ["hy-AM", "🇦🇲"],
+  ["el-GR", "🇬🇷"],
 ];
 
 export const languageName = (code: string) => new Intl.DisplayNames(getLocale(), { type: "language" }).of(code.split("-")[0]) ?? code;

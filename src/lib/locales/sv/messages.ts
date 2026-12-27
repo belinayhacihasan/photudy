@@ -49,6 +49,7 @@ export const messages: Messages = {
   "modelNoData": "Inga modelldata togs emot",
   "fileNameMissing": "Filnamn saknas",
   "voiceHint": "Installera paketet espeak-ng för uppläsning (CachyOS/Arch: sudo pacman -S espeak-ng; Debian/Ubuntu: sudo apt install espeak-ng). För en bättre röst kan du importera en Piper-modell (.onnx) och dess .onnx.json-fil under Röst- och TTS-inställningar.",
+  "voiceUnknownWord": "Uttalet av ”{1}” är okänt. Ordet kan läsas upp om du importerar en Piper-modell (.onnx) för språket och dess .onnx.json-fil under Röst- och TTS-inställningar.",
   "browserVoiceHint": "Webbläsarens förhandsvisning använder bara lokala webbläsarröster.",
   "invalidDuration": "Ogiltig längd",
   "invalidTimeRange": "Ogiltigt tidsintervall",

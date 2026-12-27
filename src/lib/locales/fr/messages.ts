@@ -49,6 +49,7 @@ export const messages: Messages = {
   "modelNoData": "Aucune donnée de modèle reçue",
   "fileNameMissing": "Nom de fichier manquant",
   "voiceHint": "Pour la lecture à voix haute, installe le paquet espeak-ng (CachyOS/Arch : sudo pacman -S espeak-ng ; Debian/Ubuntu : sudo apt install espeak-ng). Pour une meilleure voix, importe un modèle Piper .onnx et son fichier .onnx.json dans Voix et TTS.",
+  "voiceUnknownWord": "La prononciation de « {1} » est inconnue. Pour l'entendre, importe dans Voix et TTS un modèle Piper .onnx pour cette langue et son fichier .onnx.json.",
   "browserVoiceHint": "L’aperçu navigateur n’utilise que les voix locales du navigateur.",
   "invalidDuration": "Durée non valide",
   "invalidTimeRange": "Plage horaire non valide",

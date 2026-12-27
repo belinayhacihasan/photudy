@@ -49,6 +49,7 @@ export const messages: Messages = {
   "modelNoData": "没有收到模型数据",
   "fileNameMissing": "缺少文件名",
   "voiceHint": "要使用朗读功能，请安装 espeak-ng 软件包（CachyOS/Arch：sudo pacman -S espeak-ng；Debian/Ubuntu：sudo apt install espeak-ng）。想要更好的声音，可在“语音与 TTS 设置”中导入 Piper 的 .onnx 模型及其 .onnx.json 文件。",
+  "voiceUnknownWord": "不知道“{1}”的读音。在“语音与 TTS 设置”中导入该语言的 Piper .onnx 模型及其 .onnx.json 文件后即可朗读。",
   "browserVoiceHint": "浏览器预览只使用浏览器自带的本地语音。",
   "invalidDuration": "无效的时长",
   "invalidTimeRange": "无效的时间范围",

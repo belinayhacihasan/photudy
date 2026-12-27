@@ -49,6 +49,7 @@ export const messages: Messages = {
   "modelNoData": "ماڈل کا ڈیٹا موصول نہیں ہوا",
   "fileNameMissing": "فائل کا نام موجود نہیں",
   "voiceHint": "بلند آواز میں پڑھنے کے لیے espeak-ng پیکج انسٹال کریں (CachyOS/Arch: sudo pacman -S espeak-ng؛ Debian/Ubuntu: sudo apt install espeak-ng)۔ بہتر آواز کے لیے “آواز اور TTS کی ترتیبات” میں Piper کا .onnx ماڈل اور اس کی .onnx.json فائل درآمد کریں۔",
+  "voiceUnknownWord": "“{1}” کا تلفظ معلوم نہیں۔ اگر آپ “آواز اور TTS کی ترتیبات” میں اس زبان کا Piper .onnx ماڈل اور اس کی .onnx.json فائل درآمد کریں تو اسے پڑھا جا سکے گا۔",
   "browserVoiceHint": "براؤزر پیش نظارہ صرف براؤزر کی مقامی آوازیں استعمال کرتا ہے۔",
   "invalidDuration": "دورانیہ درست نہیں",
   "invalidTimeRange": "وقت کی حد درست نہیں",

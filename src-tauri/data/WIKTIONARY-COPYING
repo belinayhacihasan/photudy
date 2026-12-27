@@ -1,0 +1,24 @@
+he_readings.tsv.gz, th_readings.tsv.gz
+Hebrew and Thai reading tables used by Photudy for text-to-speech.
+
+Derived from Wiktionary (https://en.wiktionary.org), (c) Wiktionary
+contributors, by way of the machine-readable extracts published at
+https://kaikki.org/dictionary/Hebrew/ and https://kaikki.org/dictionary/Thai/
+(made with wiktextract by Tatu Ylonen).
+
+License: Creative Commons Attribution-ShareAlike 4.0 International
+(CC BY-SA 4.0), https://creativecommons.org/licenses/by-sa/4.0/
+The two tables, including the changes below, are available under the same
+license. It does not cover the rest of Photudy, which is MIT-licensed.
+
+Changes: definitions, examples and all other data were removed; pronunciations,
+romanizations and pointed (niqqud) forms were converted to espeak-ng phoneme
+names; readings for numbers 0-9999 and a few hand-checked corrections were
+added. The conversion is done by he_readings.py and th_readings.py in this
+directory.
+
+Where a Hebrew spelling has several readings, one was chosen with the help of
+word counts from FrequencyWords by Hermit Dave
+(https://github.com/hermitdave/FrequencyWords). The word list is not included.
+
+Provided as is, without warranties of any kind.

@@ -49,6 +49,7 @@ export const messages: Messages = {
   "modelNoData": "Подаци модела нису примљени",
   "fileNameMissing": "Недостаје име датотеке",
   "voiceHint": "За читање наглас инсталирај пакет espeak-ng (CachyOS/Arch: sudo pacman -S espeak-ng; Debian/Ubuntu: sudo apt install espeak-ng). За бољи глас увези Piper .onnx модел и његову .onnx.json датотеку у прозору „Подешавања гласа и читања“.",
+  "voiceUnknownWord": "Изговор речи „{1}“ није познат. Моћи ће да се прочита ако у прозору „Подешавања гласа и читања“ увезеш Piper .onnx модел за овај језик и његову .onnx.json датотеку.",
   "browserVoiceHint": "Преглед у прегледачу користи само локалне гласове прегледача.",
   "invalidDuration": "Неисправно трајање",
   "invalidTimeRange": "Неисправан временски опсег",

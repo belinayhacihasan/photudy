@@ -49,6 +49,7 @@ export const messages: Messages = {
   "modelNoData": "Tiada data model diterima",
   "fileNameMissing": "Nama fail tiada",
   "voiceHint": "Untuk membaca teks dengan kuat, pasang pakej espeak-ng (CachyOS/Arch: sudo pacman -S espeak-ng; Debian/Ubuntu: sudo apt install espeak-ng). Untuk suara yang lebih baik, import model Piper .onnx bersama fail .onnx.json di bawah tetapan suara & TTS.",
+  "voiceUnknownWord": "Sebutan “{1}” tidak diketahui. Perkataan ini boleh dibaca jika awak mengimport model Piper .onnx untuk bahasa ini bersama fail .onnx.json di bawah tetapan suara & TTS.",
   "browserVoiceHint": "Pratonton pelayar hanya menggunakan suara pelayar setempat.",
   "invalidDuration": "Tempoh tidak sah",
   "invalidTimeRange": "Julat masa tidak sah",

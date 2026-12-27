@@ -53,6 +53,7 @@ export const messages: Messages = {
   "modelNoData": "Model verisi alınamadı",
   "fileNameMissing": "Dosya adı eksik",
   "voiceHint": "Seslendirme için espeak-ng paketini kurun (CachyOS/Arch: sudo pacman -S espeak-ng; Debian/Ubuntu: sudo apt install espeak-ng). Daha iyi ses için Ses & TTS Ayarları'ndan Piper .onnx modeli ve .onnx.json dosyasını içe aktarın.",
+  "voiceUnknownWord": "“{1}” sözcüğünün okunuşu bilinmiyor. Ses & TTS Ayarları'ndan bu dil için Piper .onnx modeli ve .onnx.json dosyasını içe aktarırsanız okunabilir.",
   "browserVoiceHint": "Tarayıcı önizlemesinde yalnızca lokal tarayıcı sesi kullanılır.",
   "invalidDuration": "Geçersiz süre",
   "invalidTimeRange": "Geçersiz zaman aralığı",

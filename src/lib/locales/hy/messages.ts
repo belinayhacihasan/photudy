@@ -49,6 +49,7 @@ export const messages: Messages = {
   "modelNoData": "Մոդելի տվյալներ չեն ստացվել",
   "fileNameMissing": "Ֆայլի անունը բացակայում է",
   "voiceHint": "Բարձրաձայն ընթերցման համար տեղադրիր espeak-ng փաթեթը (CachyOS/Arch՝ sudo pacman -S espeak-ng; Debian/Ubuntu՝ sudo apt install espeak-ng)։ Ավելի լավ ձայնի համար ներմուծիր Piper-ի .onnx մոդելը և դրա .onnx.json ֆայլը «Ձայնի և TTS-ի կարգավորումներ» բաժնում։",
+  "voiceUnknownWord": "«{1}» բառի արտասանությունն անհայտ է։ Այն հնարավոր կլինի կարդալ, եթե «Ձայնի և TTS-ի կարգավորումներ» բաժնում ներմուծես այս լեզվի Piper .onnx մոդելը և դրա .onnx.json ֆայլը։",
   "browserVoiceHint": "Դիտարկիչի նախադիտումն օգտագործում է միայն դիտարկիչի տեղային ձայները։",
   "invalidDuration": "Անվավեր տևողություն",
   "invalidTimeRange": "Անվավեր ժամանակահատված",

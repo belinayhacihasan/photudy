@@ -49,6 +49,7 @@ export const messages: Messages = {
   "modelNoData": "Geen modeldata ontvang nie",
   "fileNameMissing": "Lêernaam ontbreek",
   "voiceHint": "Om hardop te lees, installeer die espeak-ng-pakket (CachyOS/Arch: sudo pacman -S espeak-ng; Debian/Ubuntu: sudo apt install espeak-ng). Vir 'n beter stem, voer 'n Piper-.onnx-model en sy .onnx.json-lêer onder Stem- en TTS-instellings in.",
+  "voiceUnknownWord": "Die uitspraak van “{1}” is onbekend. Dit kan hardop gelees word as jy 'n Piper-.onnx-model vir hierdie taal en sy .onnx.json-lêer onder Stem- en TTS-instellings invoer.",
   "browserVoiceHint": "Die blaaiervoorskou gebruik net die blaaier se plaaslike stemme.",
   "invalidDuration": "Ongeldige tydsduur",
   "invalidTimeRange": "Ongeldige tydperk",

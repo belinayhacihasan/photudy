@@ -121,3 +121,4 @@ cd src-tauri && cargo test             # backend tests
 [MIT](LICENSE) © 2026 Belinay Hacıhasanoğlu
 
 The Japanese reading table used for text-to-speech is derived from IPADIC and has its own license: [`src-tauri/data/IPADIC-COPYING`](src-tauri/data/IPADIC-COPYING).
+The Hebrew and Thai reading tables are derived from Wiktionary (via kaikki.org) and are licensed under CC BY-SA 4.0: [`src-tauri/data/WIKTIONARY-COPYING`](src-tauri/data/WIKTIONARY-COPYING).

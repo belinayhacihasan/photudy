@@ -48,6 +48,7 @@ export const messages = {
   "modelNoData": "No model data received",
   "fileNameMissing": "File name missing",
   "voiceHint": "To read aloud, install the espeak-ng package (CachyOS/Arch: sudo pacman -S espeak-ng; Debian/Ubuntu: sudo apt install espeak-ng). For a better voice, import a Piper .onnx model and its .onnx.json file under Voice & TTS settings.",
+  "voiceUnknownWord": "The pronunciation of “{1}” is unknown. It can be read aloud if you import a Piper .onnx model for this language and its .onnx.json file under Voice & TTS settings.",
   "browserVoiceHint": "The browser preview only uses local browser voices.",
   "invalidDuration": "Invalid duration",
   "invalidTimeRange": "Invalid time range",

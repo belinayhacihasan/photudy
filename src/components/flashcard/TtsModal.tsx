@@ -20,6 +20,23 @@ const SAMPLES: Record<string, string> = {
   "pt-BR": "a água",
   "ru-RU": "вода",
   "sv-SE": "vattnet",
+  "bn-BD": "পানি",
+  "ur-PK": "پانی",
+  "id-ID": "air",
+  "vi-VN": "nước",
+  "ko-KR": "물",
+  "fa-IR": "آب",
+  "it-IT": "l'acqua",
+  "th-TH": "น้ำ",
+  "pl-PL": "woda",
+  "ms-MY": "air",
+  "af-ZA": "die water",
+  "ro-RO": "apa",
+  "sr-RS": "вода",
+  "he-IL": "מים",
+  "hu-HU": "a víz",
+  "hy-AM": "ջուր",
+  "el-GR": "το νερό",
 };
 
 export default function TtsModal({ onClose }: { onClose: () => void }) {

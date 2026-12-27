@@ -49,6 +49,7 @@ export const messages: Messages = {
   "modelNoData": "לא התקבלו נתוני מודל",
   "fileNameMissing": "חסר שם קובץ",
   "voiceHint": "להקראה צריך להתקין את החבילה espeak-ng (ב־CachyOS/Arch: sudo pacman -S espeak-ng; ב־Debian/Ubuntu: sudo apt install espeak-ng). לקול טוב יותר אפשר לייבא מודל Piper בפורמט .onnx יחד עם קובץ .onnx.json שלו דרך \"הגדרות קול ו־TTS\".",
+  "voiceUnknownWord": "ההגייה של \"{1}\" אינה ידועה. אפשר יהיה להקריא את המילה אחרי ייבוא מודל Piper בפורמט .onnx לשפה הזאת יחד עם קובץ .onnx.json שלו דרך \"הגדרות קול ו־TTS\".",
   "browserVoiceHint": "התצוגה המקדימה בדפדפן משתמשת רק בקולות המקומיים של הדפדפן.",
   "invalidDuration": "משך לא תקין",
   "invalidTimeRange": "טווח זמן לא תקין",

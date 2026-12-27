@@ -49,6 +49,7 @@ export const messages: Messages = {
   "modelNoData": "Δεν ελήφθησαν δεδομένα μοντέλου",
   "fileNameMissing": "Λείπει το όνομα του αρχείου",
   "voiceHint": "Για εκφώνηση, εγκατάστησε το πακέτο espeak-ng (CachyOS/Arch: sudo pacman -S espeak-ng; Debian/Ubuntu: sudo apt install espeak-ng). Για καλύτερη φωνή, εισήγαγε ένα μοντέλο Piper .onnx και το αρχείο του .onnx.json από τις Ρυθμίσεις φωνής και TTS.",
+  "voiceUnknownWord": "Η προφορά της λέξης «{1}» είναι άγνωστη. Θα μπορεί να εκφωνηθεί αν εισαγάγεις από τις Ρυθμίσεις φωνής και TTS ένα μοντέλο Piper .onnx για αυτή τη γλώσσα και το αρχείο του .onnx.json.",
   "browserVoiceHint": "Η προεπισκόπηση στον περιηγητή χρησιμοποιεί μόνο τις τοπικές φωνές του περιηγητή.",
   "invalidDuration": "Μη έγκυρη διάρκεια",
   "invalidTimeRange": "Μη έγκυρο χρονικό διάστημα",

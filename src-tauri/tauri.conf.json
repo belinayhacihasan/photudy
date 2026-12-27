@@ -26,7 +26,8 @@
         "desktopTemplate": "../packaging/photudy-deb.desktop",
         "files": {
           "/usr/share/doc/photudy/copyright": "../LICENSE",
-          "/usr/share/doc/photudy/IPADIC-COPYING": "data/IPADIC-COPYING"
+          "/usr/share/doc/photudy/IPADIC-COPYING": "data/IPADIC-COPYING",
+          "/usr/share/doc/photudy/WIKTIONARY-COPYING": "data/WIKTIONARY-COPYING"
         }
       }
     },

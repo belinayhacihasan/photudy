@@ -24,6 +24,7 @@ package() {
   install -Dm644 packaging/photudy.desktop "$pkgdir/usr/share/applications/photudy.desktop"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/photudy/LICENSE"
   install -Dm644 src-tauri/data/IPADIC-COPYING "$pkgdir/usr/share/licenses/photudy/IPADIC-COPYING"
+  install -Dm644 src-tauri/data/WIKTIONARY-COPYING "$pkgdir/usr/share/licenses/photudy/WIKTIONARY-COPYING"
   local pair
   for pair in 32x32:32x32 64x64:64x64 128x128:128x128 256x256:128x128@2x 512x512:icon; do
     install -Dm644 "src-tauri/icons/${pair#*:}.png" "$pkgdir/usr/share/icons/hicolor/${pair%:*}/apps/photudy.png"

@@ -33,20 +33,23 @@ export async function speak(text: string, lang: string | null): Promise<string> 
       await audio.play();
       return "";
     }
+    const hint = translateMessage(result.hint ?? "");
+    // Motor var, sözcüğün okunuşu yok (İbranice, Tayca): ipucu tek başına yeter, lokal ses okursa o da gerekmez.
+    const unknownWord = result.engine === "espeak";
     const synth = window.speechSynthesis;
-    if (!synth) return `${translate(getLang(), "tts.noEngine")} ${translateMessage(result.hint ?? "")}`;
+    if (!synth) return unknownWord ? hint : `${translate(getLang(), "tts.noEngine")} ${hint}`;
     // Mandarin sesi motora göre "zh-CN" ya da "cmn" adıyla gelir.
     const base = (v: string) => v.toLowerCase().split(/[-_]/)[0].replace("cmn", "zh");
     // Yalnızca lokal sesler: tarayıcıların uzak (ağ) sesleri kullanılmaz.
     const local = (await loadVoices()).filter((v) => v.localService);
     const voice = lang ? (local.find((v) => v.lang.replace("_", "-") === lang) ?? local.find((v) => base(v.lang) === base(lang))) : local[0];
     if (turn !== latest) return "";
-    if (!voice) return `${translate(getLang(), "tts.noVoice", { lang: lang ?? translate(getLang(), "tts.thisLang") })} ${translateMessage(result.hint ?? "")}`;
+    if (!voice) return unknownWord ? hint : `${translate(getLang(), "tts.noVoice", { lang: lang ?? translate(getLang(), "tts.thisLang") })} ${hint}`;
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.voice = voice;
     utterance.lang = voice.lang;
     synth.speak(utterance);
-    return translateMessage(result.hint ?? "");
+    return unknownWord ? "" : hint;
   } catch (e) {
     // Yeni bir okuma başladıysa kesilen `play()` hata sayılmaz.
     return turn === latest ? translateMessage(String(e)) : "";

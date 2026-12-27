@@ -49,6 +49,7 @@ export const messages: Messages = {
   "modelNoData": "Данные модели не получены",
   "fileNameMissing": "Нет имени файла",
   "voiceHint": "Для озвучки установи пакет espeak-ng (CachyOS/Arch: sudo pacman -S espeak-ng; Debian/Ubuntu: sudo apt install espeak-ng). Для более приятного голоса импортируй модель Piper .onnx и её файл .onnx.json в разделе «Голос и озвучка».",
+  "voiceUnknownWord": "Произношение слова «{1}» неизвестно. Его можно будет озвучить, если импортировать в разделе «Голос и озвучка» модель Piper .onnx для этого языка и её файл .onnx.json.",
   "browserVoiceHint": "Предпросмотр в браузере использует только локальные голоса браузера.",
   "invalidDuration": "Недопустимая длительность",
   "invalidTimeRange": "Недопустимый промежуток времени",

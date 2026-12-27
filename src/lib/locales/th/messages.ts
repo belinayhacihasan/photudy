@@ -49,6 +49,7 @@ export const messages: Messages = {
   "modelNoData": "ไม่ได้รับข้อมูลโมเดล",
   "fileNameMissing": "ไม่มีชื่อไฟล์",
   "voiceHint": "หากต้องการให้อ่านออกเสียง ให้ติดตั้งแพ็กเกจ espeak-ng (CachyOS/Arch: sudo pacman -S espeak-ng; Debian/Ubuntu: sudo apt install espeak-ng) หากอยากได้เสียงที่ดีกว่า ให้นำเข้าโมเดล Piper .onnx พร้อมไฟล์ .onnx.json ที่ “ตั้งค่าเสียงและ TTS”",
+  "voiceUnknownWord": "ไม่ทราบวิธีออกเสียงคำว่า “{1}” จะอ่านออกเสียงได้หากนำเข้าโมเดล Piper .onnx ของภาษานี้พร้อมไฟล์ .onnx.json ที่ “ตั้งค่าเสียงและ TTS”",
   "browserVoiceHint": "ตัวอย่างบนเบราว์เซอร์ใช้เฉพาะเสียงในเครื่องของเบราว์เซอร์",
   "invalidDuration": "ระยะเวลาไม่ถูกต้อง",
   "invalidTimeRange": "ช่วงเวลาไม่ถูกต้อง",
